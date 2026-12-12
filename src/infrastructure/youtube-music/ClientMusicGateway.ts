@@ -135,18 +135,28 @@ export class ClientMusicGateway implements IMusicSourceGateway {
     rawText: string,
     sourceName = 'Liked Songs Import'
   ): Promise<ImportedMusicBatch> {
-    const entries = parseLikedSongsText(rawText, 120);
+    const entries = parseLikedSongsText(rawText, 200);
     if (entries.length === 0) {
-      throw new Error('Could not recognize any songs, video IDs, or URLs in the text.');
+      throw new Error('Could not recognize any songs, JSON, CSV, or URLs in the text.');
     }
 
     const resolved: ApiTrackDto[] = [];
+    const pendingEntries: typeof entries = [];
+
+    for (const entry of entries) {
+      if (entry.kind === 'resolved' && entry.resolvedTrack) {
+        resolved.push(entry.resolvedTrack);
+      } else {
+        pendingEntries.push(entry);
+      }
+    }
+
     const concurrency = 4;
     let cursor = 0;
 
     const worker = async () => {
-      while (cursor < entries.length) {
-        const entry = entries[cursor++];
+      while (cursor < pendingEntries.length) {
+        const entry = pendingEntries[cursor++];
         try {
           if (entry.kind === 'videoId') {
             const res = await fetch(`/api/ytm/song?v=${encodeURIComponent(entry.value)}`);
@@ -164,9 +174,11 @@ export class ClientMusicGateway implements IMusicSourceGateway {
       }
     };
 
-    await Promise.all(
-      Array.from({ length: Math.min(concurrency, entries.length) }, () => worker())
-    );
+    if (pendingEntries.length > 0) {
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, pendingEntries.length) }, () => worker())
+      );
+    }
 
     if (resolved.length === 0) {
       throw new Error('None of the pasted tracks could be resolved on YouTube Music.');

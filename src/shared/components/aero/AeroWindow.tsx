@@ -11,8 +11,20 @@ export interface DesktopWindowRect {
   height: number;
 }
 
+type DragMode =
+  | 'move'
+  | 'n'
+  | 's'
+  | 'e'
+  | 'w'
+  | 'nw'
+  | 'ne'
+  | 'sw'
+  | 'se';
+
 interface AeroWindowProps {
   title: string;
+  iconSrc?: string;
   icon?: React.ReactNode;
   headerActions?: React.ReactNode;
   children: React.ReactNode;
@@ -31,12 +43,14 @@ interface AeroWindowProps {
   onFocus?: () => void;
   onMove?: (x: number, y: number) => void;
   onResize?: (width: number, height: number) => void;
+  onSetRect?: (rect: DesktopWindowRect) => void;
   onMinimize?: () => void;
   onToggleMaximize?: () => void;
 }
 
 export function AeroWindow({
   title,
+  iconSrc,
   icon,
   headerActions,
   children,
@@ -44,8 +58,8 @@ export function AeroWindow({
   bodyClassName,
   desktopMode = false,
   rect,
-  minWidth = 280,
-  minHeight = 200,
+  minWidth = 220,
+  minHeight = 160,
   zIndex = 10,
   isActive = true,
   isMinimized = false,
@@ -53,11 +67,12 @@ export function AeroWindow({
   onFocus,
   onMove,
   onResize,
+  onSetRect,
   onMinimize,
   onToggleMaximize,
 }: AeroWindowProps) {
   const dragState = React.useRef<{
-    mode: 'move' | 'resize-br' | 'resize-r' | 'resize-b';
+    mode: DragMode;
     startX: number;
     startY: number;
     origX: number;
@@ -74,29 +89,49 @@ export function AeroWindow({
       if (!ds) return;
       const dx = e.clientX - ds.startX;
       const dy = e.clientY - ds.startY;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight - 44;
 
       if (ds.mode === 'move') {
-        const maxX = Math.max(0, window.innerWidth - 120);
-        const maxY = Math.max(0, window.innerHeight - 84);
-        const nx = Math.max(-ds.origW + 140, Math.min(maxX, ds.origX + dx));
-        const ny = Math.max(0, Math.min(maxY, ds.origY + dy));
+        const nx = Math.max(-ds.origW + 100, Math.min(vw - 100, ds.origX + dx));
+        const ny = Math.max(0, Math.min(vh - 32, ds.origY + dy));
         onMove?.(nx, ny);
-      } else if (ds.mode === 'resize-br') {
-        const nw = Math.max(minWidth, Math.min(window.innerWidth - ds.origX, ds.origW + dx));
-        const nh = Math.max(
-          minHeight,
-          Math.min(window.innerHeight - 46 - ds.origY, ds.origH + dy)
-        );
+        return;
+      }
+
+      let nx = ds.origX;
+      let ny = ds.origY;
+      let nw = ds.origW;
+      let nh = ds.origH;
+
+      if (ds.mode.includes('e')) {
+        nw = Math.max(minWidth, ds.origW + dx);
+      }
+      if (ds.mode.includes('s')) {
+        nh = Math.max(minHeight, Math.min(vh - ds.origY, ds.origH + dy));
+      }
+      if (ds.mode.includes('w')) {
+        const proposedW = ds.origW - dx;
+        if (proposedW >= minWidth) {
+          nw = proposedW;
+          nx = ds.origX + dx;
+        } else {
+          nw = minWidth;
+          nx = ds.origX + (ds.origW - minWidth);
+        }
+      }
+      if (ds.mode.includes('n')) {
+        const maxBottom = ds.origY + ds.origH;
+        const clampedY = Math.max(0, Math.min(maxBottom - minHeight, ds.origY + dy));
+        ny = clampedY;
+        nh = maxBottom - clampedY;
+      }
+
+      if (onSetRect) {
+        onSetRect({ x: nx, y: ny, width: nw, height: nh });
+      } else {
+        if (nx !== ds.origX || ny !== ds.origY) onMove?.(nx, ny);
         onResize?.(nw, nh);
-      } else if (ds.mode === 'resize-r') {
-        const nw = Math.max(minWidth, Math.min(window.innerWidth - ds.origX, ds.origW + dx));
-        onResize?.(nw, ds.origH);
-      } else if (ds.mode === 'resize-b') {
-        const nh = Math.max(
-          minHeight,
-          Math.min(window.innerHeight - 46 - ds.origY, ds.origH + dy)
-        );
-        onResize?.(ds.origW, nh);
       }
     };
 
@@ -110,16 +145,13 @@ export function AeroWindow({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [desktopMode, minWidth, minHeight, onMove, onResize]);
+  }, [desktopMode, minWidth, minHeight, onMove, onResize, onSetRect]);
 
   if (isMinimized) {
     return null;
   }
 
-  const startDrag = (
-    e: React.PointerEvent,
-    mode: 'move' | 'resize-br' | 'resize-r' | 'resize-b'
-  ) => {
+  const startDrag = (e: React.PointerEvent, mode: DragMode) => {
     if (!desktopMode || isMaximized || !rect) return;
     if ((e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
@@ -167,7 +199,7 @@ export function AeroWindow({
         className
       )}
     >
-      {/* Classic Aero Glass Titlebar (Draggable on Desktop) */}
+      {/* Classic Aero Glass Titlebar */}
       <header
         onPointerDown={(e) => startDrag(e, 'move')}
         onDoubleClick={() => onToggleMaximize?.()}
@@ -177,10 +209,15 @@ export function AeroWindow({
         )}
       >
         <div className="flex min-w-0 items-center gap-1.5">
-          {icon && (
-            <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center border border-white/75 bg-white/75 text-[#174f96]">
-              {icon}
-            </span>
+          {iconSrc ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={iconSrc} alt="" className="h-4 w-4 shrink-0 object-contain" />
+          ) : (
+            icon && (
+              <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center border border-white/75 bg-white/75 text-[#174f96]">
+                {icon}
+              </span>
+            )
           )}
           <h2 className="aero-title-halo truncate text-[12px] font-semibold tracking-[-0.01em] text-[#0b1f3d]">
             {title}
@@ -189,7 +226,6 @@ export function AeroWindow({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {headerActions}
-          {/* Authentic Windows 7 Caption Button Cluster */}
           <div className="flex items-center overflow-hidden rounded-[var(--ui-radius)] border border-slate-900/50 shadow-[0_1px_0_rgba(255,255,255,0.6)]">
             <button
               type="button"
@@ -232,7 +268,7 @@ export function AeroWindow({
         </div>
       </header>
 
-      {/* Classic Solid/Crisp Client Area */}
+      {/* Frosted Client Area */}
       <div
         className={cn(
           'aero-panel-inner min-h-0 flex-1 overflow-auto p-2.5',
@@ -242,21 +278,39 @@ export function AeroWindow({
         {children}
       </div>
 
-      {/* Desktop Resize Handles */}
+      {/* All 8 Desktop Edge & Corner Resize Handles */}
       {desktopMode && !isMaximized && (
         <>
           <div
-            onPointerDown={(e) => startDrag(e, 'resize-r')}
-            className="touch-none absolute inset-y-2 right-0 w-1.5 cursor-ew-resize"
-            title="Resize width"
+            onPointerDown={(e) => startDrag(e, 'n')}
+            className="touch-none absolute inset-x-2 top-0 h-1.5 cursor-ns-resize"
           />
           <div
-            onPointerDown={(e) => startDrag(e, 'resize-b')}
+            onPointerDown={(e) => startDrag(e, 's')}
             className="touch-none absolute inset-x-2 bottom-0 h-1.5 cursor-ns-resize"
-            title="Resize height"
           />
           <div
-            onPointerDown={(e) => startDrag(e, 'resize-br')}
+            onPointerDown={(e) => startDrag(e, 'w')}
+            className="touch-none absolute inset-y-2 left-0 w-1.5 cursor-ew-resize"
+          />
+          <div
+            onPointerDown={(e) => startDrag(e, 'e')}
+            className="touch-none absolute inset-y-2 right-0 w-1.5 cursor-ew-resize"
+          />
+          <div
+            onPointerDown={(e) => startDrag(e, 'nw')}
+            className="touch-none absolute top-0 left-0 h-2.5 w-2.5 cursor-nwse-resize"
+          />
+          <div
+            onPointerDown={(e) => startDrag(e, 'ne')}
+            className="touch-none absolute top-0 right-0 h-2.5 w-2.5 cursor-nesw-resize"
+          />
+          <div
+            onPointerDown={(e) => startDrag(e, 'sw')}
+            className="touch-none absolute bottom-0 left-0 h-2.5 w-2.5 cursor-nesw-resize"
+          />
+          <div
+            onPointerDown={(e) => startDrag(e, 'se')}
             title="Drag to resize window"
             className="touch-none absolute right-0.5 bottom-0.5 flex h-4 w-4 cursor-nwse-resize items-end justify-end p-0.5 opacity-75 hover:opacity-100"
           >

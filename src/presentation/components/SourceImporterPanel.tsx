@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import {
+  Check,
+  Copy,
   FolderOpen,
   Heart,
   Link2,
-  ListMusic,
   Loader2,
   Plus,
   Search,
@@ -28,6 +29,21 @@ import {
   TabsTrigger,
   type DesktopWindowRect,
 } from '@/shared';
+
+const YTM_LIKED_EXTRACTOR_SCRIPT = `(() => {
+  const rows = [...document.querySelectorAll('ytmusic-responsive-list-item-renderer')];
+  const tracks = rows.map(r => {
+    const links = [...r.querySelectorAll('a')];
+    const watchLink = links.find(a => a.href.includes('watch?v='));
+    const videoId = watchLink ? new URL(watchLink.href).searchParams.get('v') : null;
+    const title = watchLink?.textContent?.trim() || r.querySelector('.title')?.textContent?.trim() || '';
+    const artist = r.querySelector('.secondary-flex-columns yt-formatted-string')?.textContent?.trim() || '';
+    const coverUrl = r.querySelector('img')?.src || '';
+    return videoId ? { videoId, title, artist, coverUrl } : null;
+  }).filter(Boolean);
+  copy(JSON.stringify(tracks));
+  console.log('Copied ' + tracks.length + ' Liked Songs to clipboard!');
+})();`;
 
 interface SourceImporterPanelProps {
   sources: MusicSource[];
@@ -55,7 +71,7 @@ interface SourceImporterPanelProps {
   isMaximized: boolean;
   onFocus: () => void;
   onMove: (x: number, y: number) => void;
-  onResize: (w: number, h: number) => void;
+  onSetRect: (rect: DesktopWindowRect) => void;
   onMinimize: () => void;
   onToggleMaximize: () => void;
 }
@@ -84,25 +100,43 @@ export function SourceImporterPanel({
   isMaximized,
   onFocus,
   onMove,
-  onResize,
+  onSetRect,
   onMinimize,
   onToggleMaximize,
 }: SourceImporterPanelProps) {
   const [urlText, setUrlText] = React.useState('');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [likedText, setLikedText] = React.useState('');
+  const [copiedScript, setCopiedScript] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
+  const handleImportClick = async () => {
+    const raw = urlText.trim();
+    if (!raw) return;
+    setUrlText('');
+    await onImportUrls(raw);
+  };
+
   const handleLoadExample = async () => {
-    setUrlText(EXAMPLE_PLAYLIST_URL);
+    setUrlText('');
     await onImportUrls(EXAMPLE_PLAYLIST_URL);
+  };
+
+  const handleCopyScript = async () => {
+    try {
+      await navigator.clipboard.writeText(YTM_LIKED_EXTRACTOR_SCRIPT);
+      setCopiedScript(true);
+      setTimeout(() => setCopiedScript(false), 2500);
+    } catch {
+      // ignore clipboard denial
+    }
   };
 
   const handleCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    setLikedText(text);
+    setLikedText('');
     await onImportLikedSongs(text, file.name.replace(/\.(csv|txt)$/i, ''));
     e.target.value = '';
   };
@@ -114,18 +148,18 @@ export function SourceImporterPanel({
   return (
     <AeroWindow
       title="YouTube Music Sources"
-      icon={<ListMusic className="h-3.5 w-3.5" />}
+      iconSrc="/icons/music.svg"
       desktopMode={desktopMode}
       rect={rect}
-      minWidth={290}
-      minHeight={240}
+      minWidth={220}
+      minHeight={160}
       zIndex={zIndex}
       isActive={isActive}
       isMinimized={isMinimized}
       isMaximized={isMaximized}
       onFocus={onFocus}
       onMove={onMove}
-      onResize={onResize}
+      onSetRect={onSetRect}
       onMinimize={onMinimize}
       onToggleMaximize={onToggleMaximize}
     >
@@ -133,11 +167,11 @@ export function SourceImporterPanel({
         <TabsList>
           <TabsTrigger value="playlists">
             <Link2 className="h-3 w-3" />
-            Playlists
+            URLs
           </TabsTrigger>
           <TabsTrigger value="songs">
             <Search className="h-3 w-3" />
-            Songs
+            Search
           </TabsTrigger>
           <TabsTrigger value="liked">
             <Heart className="h-3 w-3" />
@@ -147,7 +181,7 @@ export function SourceImporterPanel({
 
         <TabsContent value="playlists" className="space-y-2">
           <p className="text-[11px] leading-snug text-slate-700">
-            Paste one or more YouTube Music playlist URLs (one per line).
+            Paste public or unlisted playlist URLs or song links (one per line).
           </p>
           <textarea
             value={urlText}
@@ -164,7 +198,7 @@ export function SourceImporterPanel({
               size="sm"
               className="flex-1"
               disabled={isImporting || !urlText.trim()}
-              onClick={() => onImportUrls(urlText)}
+              onClick={handleImportClick}
             >
               {isImporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -251,24 +285,38 @@ export function SourceImporterPanel({
         </TabsContent>
 
         <TabsContent value="liked" className="space-y-2">
-          <div className="border border-[#9eb3c8] bg-[#f6f9fc] p-1.5 text-[10.5px] leading-snug text-slate-700">
-            Upload Google Takeout <code>liked-music.csv</code>, paste song URLs /
-            &ldquo;Title - Artist&rdquo; lines, or save Liked Songs to an Unlisted
-            Playlist and paste its link.
+          <div className="border border-[#9eb3c8] bg-[#f6f9fc] p-1.5 text-[10.5px] leading-snug text-slate-700 space-y-1">
+            <div>
+              <strong>Fastest:</strong> Open{' '}
+              <code>music.youtube.com/playlist?list=LM</code>, copy the script
+              below, run it in DevTools Console, then paste the result here:
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyScript}
+              className="aero-btn inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] cursor-pointer"
+            >
+              {copiedScript ? (
+                <Check className="h-3 w-3" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+              {copiedScript ? 'Copied Script!' : 'Copy YT Music Liked Script'}
+            </button>
           </div>
 
           <textarea
             value={likedText}
             onChange={(e) => setLikedText(e.target.value)}
             rows={2}
-            placeholder={'Dandelions - Ruth B.\nMidnight City - M83'}
+            placeholder={'Paste JSON from script, Takeout CSV, song URLs, or "Title - Artist"'}
             className="aero-input w-full resize-none p-1.5 text-xs leading-snug"
           />
 
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,.txt"
+            accept=".csv,.txt,.json"
             className="hidden"
             onChange={handleCsvFile}
           />
@@ -279,14 +327,19 @@ export function SourceImporterPanel({
               size="sm"
               className="flex-1"
               disabled={isImporting || !likedText.trim()}
-              onClick={() => onImportLikedSongs(likedText, 'Liked Songs')}
+              onClick={async () => {
+                const raw = likedText.trim();
+                if (!raw) return;
+                setLikedText('');
+                await onImportLikedSongs(raw, 'Liked Songs');
+              }}
             >
               {isImporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Heart className="h-3.5 w-3.5" />
               )}
-              Resolve
+              Import Liked
             </Button>
             <Button
               variant="aero"
@@ -295,19 +348,17 @@ export function SourceImporterPanel({
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="h-3.5 w-3.5" />
-              CSV
+              CSV / JSON
             </Button>
           </div>
         </TabsContent>
       </Tabs>
 
-      {/* Deduplicate option */}
       <div className="mt-2.5 flex items-center justify-between border-t border-[#c3d0de] pt-2">
         <span className="text-[11px] text-slate-800">Skip duplicate songs</span>
         <Switch checked={deduplicate} onCheckedChange={onChangeDeduplicate} />
       </div>
 
-      {/* Color analysis progress */}
       {analysisProgress && (
         <div className="mt-2">
           <AeroProgressBar
@@ -317,7 +368,6 @@ export function SourceImporterPanel({
         </div>
       )}
 
-      {/* Neutral Classic Windows Status / Error */}
       {importError && (
         <div className="mt-2 border border-red-400 bg-[#fff5f5] px-2 py-1 text-[11px] text-red-900">
           {importError}
@@ -329,7 +379,6 @@ export function SourceImporterPanel({
         </div>
       )}
 
-      {/* Loaded sources list */}
       {sources.length > 0 && (
         <div className="mt-2.5 space-y-1 border-t border-[#c3d0de] pt-2">
           <div className="flex items-center justify-between">

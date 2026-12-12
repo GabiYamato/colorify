@@ -51,7 +51,7 @@ export function useColorifyWorkbench() {
   const [searchResults, setSearchResults] = useState<SearchTrackHit[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [aeroTheme, setAeroTheme] = useState<AeroThemeId>('harmony');
+  const [aeroTheme, setAeroTheme] = useState<AeroThemeId>('bubbles');
 
   const analyzeAndCommitTracks = useCallback(
     async (nextTracks: Track[]) => {

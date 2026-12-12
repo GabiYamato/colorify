@@ -5,7 +5,6 @@ import {
   Download,
   FolderOpen,
   GripHorizontal,
-  LayoutGrid,
   Loader2,
   Palette,
   ZoomIn,
@@ -47,7 +46,7 @@ interface CollageCanvasStageProps {
   isMaximized: boolean;
   onFocus: () => void;
   onMove: (x: number, y: number) => void;
-  onResize: (w: number, h: number) => void;
+  onSetRect: (rect: DesktopWindowRect) => void;
   onMinimize: () => void;
   onToggleMaximize: () => void;
 }
@@ -69,7 +68,7 @@ export function CollageCanvasStage({
   isMaximized,
   onFocus,
   onMove,
-  onResize,
+  onSetRect,
   onMinimize,
   onToggleMaximize,
 }: CollageCanvasStageProps) {
@@ -90,18 +89,18 @@ export function CollageCanvasStage({
           ? `Collage Studio — ${grid.cols}×${grid.rows} (${grid.usedTracksCount} covers)`
           : 'Collage Studio'
       }
-      icon={<LayoutGrid className="h-3.5 w-3.5" />}
+      iconSrc="/icons/collage.svg"
       desktopMode={desktopMode}
       rect={rect}
-      minWidth={400}
-      minHeight={340}
+      minWidth={240}
+      minHeight={180}
       zIndex={zIndex}
       isActive={isActive}
       isMinimized={isMinimized}
       isMaximized={isMaximized}
       onFocus={onFocus}
       onMove={onMove}
-      onResize={onResize}
+      onSetRect={onSetRect}
       onMinimize={onMinimize}
       onToggleMaximize={onToggleMaximize}
       bodyClassName="flex flex-col gap-2.5 overflow-hidden"

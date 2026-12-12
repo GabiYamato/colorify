@@ -1,22 +1,14 @@
 'use client';
 
 import * as React from 'react';
-import {
-  FolderOpen,
-  LayoutGrid,
-  ListMusic,
-  ListOrdered,
-  Lock,
-  Monitor,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { LayoutGrid, Lock, Monitor } from 'lucide-react';
 import type { AeroThemeId } from './AeroWallpaper';
 import { cn } from '@/shared/lib/cn';
 
 export interface TaskbarWindowItem {
   id: string;
   title: string;
-  icon: React.ReactNode;
+  iconSrc: string;
   isOpen: boolean;
   isMinimized: boolean;
   isActive: boolean;
@@ -39,10 +31,10 @@ interface AeroTaskbarProps {
 }
 
 const THEMES: Array<{ id: AeroThemeId; label: string; color: string }> = [
-  { id: 'harmony', label: 'Win7 Harmony', color: '#2892eb' },
-  { id: 'aurora', label: 'Vista Aurora', color: '#2ad6c3' },
-  { id: 'emerald', label: 'Frutiger Leaf', color: '#57d96c' },
-  { id: 'midnight', label: 'Midnight Glass', color: '#1c407a' },
+  { id: 'bubbles', label: 'Aero Bubbles & Grass', color: '#5fb848' },
+  { id: 'ocean', label: 'Frutiger Ocean', color: '#1b94e6' },
+  { id: 'emerald', label: 'Emerald City', color: '#2ea873' },
+  { id: 'aurora', label: 'Blue Aurora', color: '#164d9c' },
 ];
 
 export function AeroTaskbar({
@@ -78,7 +70,6 @@ export function AeroTaskbar({
 
   return (
     <div ref={startRef}>
-      {/* Classic Windows 7 Glass Start Menu Popup */}
       {startOpen && (
         <div className="aero-window fixed bottom-11 left-1.5 z-[250] w-64 p-1.5 select-none">
           <div className="aero-panel-inner divide-y divide-[#c6d3e1] p-1">
@@ -91,7 +82,8 @@ export function AeroTaskbar({
                 }}
                 className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs font-semibold text-slate-900 hover:bg-[#3399ff] hover:text-white cursor-pointer"
               >
-                <FolderOpen className="h-4 w-4 shrink-0" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/folder.svg" alt="" className="h-4 w-4 shrink-0" />
                 <span>Playlist Maker (Open All)</span>
               </button>
               <button
@@ -102,7 +94,8 @@ export function AeroTaskbar({
                 }}
                 className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs text-slate-800 hover:bg-[#3399ff] hover:text-white cursor-pointer"
               >
-                <ListMusic className="h-4 w-4 shrink-0" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/music.svg" alt="" className="h-4 w-4 shrink-0" />
                 <span>YouTube Music Sources</span>
               </button>
               <button
@@ -113,7 +106,8 @@ export function AeroTaskbar({
                 }}
                 className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs text-slate-800 hover:bg-[#3399ff] hover:text-white cursor-pointer"
               >
-                <SlidersHorizontal className="h-4 w-4 shrink-0" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/graphics.svg" alt="" className="h-4 w-4 shrink-0" />
                 <span>Grid & Color Sorting</span>
               </button>
               <button
@@ -124,7 +118,8 @@ export function AeroTaskbar({
                 }}
                 className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs text-slate-800 hover:bg-[#3399ff] hover:text-white cursor-pointer"
               >
-                <LayoutGrid className="h-4 w-4 shrink-0" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/collage.svg" alt="" className="h-4 w-4 shrink-0" />
                 <span>Collage Studio</span>
               </button>
               <button
@@ -135,7 +130,8 @@ export function AeroTaskbar({
                 }}
                 className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs text-slate-800 hover:bg-[#3399ff] hover:text-white cursor-pointer"
               >
-                <ListOrdered className="h-4 w-4 shrink-0" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icons/tracks.svg" alt="" className="h-4 w-4 shrink-0" />
                 <span>Track Inspector</span>
               </button>
             </div>
@@ -169,7 +165,6 @@ export function AeroTaskbar({
       )}
 
       <footer className="aero-taskbar fixed inset-x-0 bottom-0 z-[200] flex h-10 items-center justify-between gap-2 px-2 text-white select-none">
-        {/* Left: Classic Start + Arrange + Open/Minimized Window Buttons */}
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <button
             type="button"
@@ -181,7 +176,6 @@ export function AeroTaskbar({
                 : 'border-white/65 bg-gradient-to-b from-[#7ccbff] via-[#2684e8] to-[#0f4894]'
             )}
           >
-            {/* Classic 4-pane Windows grid glyph */}
             <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true">
               <rect x="1" y="1" width="5.2" height="5.2" fill="#f35325" />
               <rect x="7.5" y="1" width="5.2" height="5.2" fill="#81bc06" />
@@ -203,7 +197,6 @@ export function AeroTaskbar({
 
           <div className="h-5 w-px bg-white/30 mx-0.5 shrink-0" />
 
-          {/* Active & Minimized Desktop Windows on Taskbar */}
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             {openWindows.map((win) => (
               <button
@@ -226,14 +219,14 @@ export function AeroTaskbar({
                       : `Focus ${win.title}`
                 }
               >
-                <span className="shrink-0 opacity-90">{win.icon}</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={win.iconSrc} alt="" className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{win.title}</span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Right: Corners Switch, Wallpaper Squares & Classic System Tray */}
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -245,7 +238,6 @@ export function AeroTaskbar({
             <span>{sharpCorners ? 'Corners: Square' : 'Corners: Soft'}</span>
           </button>
 
-          {/* Square Aero Wallpaper Swatches */}
           <div className="flex items-center gap-1 border border-white/35 bg-slate-950/35 px-1.5 py-1 rounded-[var(--ui-radius)]">
             {THEMES.map((t) => (
               <button
@@ -264,7 +256,6 @@ export function AeroTaskbar({
             ))}
           </div>
 
-          {/* Classic System Tray Readout */}
           <div className="hidden lg:flex items-center gap-2 border-l border-white/25 pl-2.5 text-[10.5px] text-sky-50">
             <span>{activeSortLabel}</span>
             <span className="opacity-50">|</span>

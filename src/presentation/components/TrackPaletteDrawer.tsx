@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ListOrdered, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import type { Track } from '@/domain/entities/Track';
 import {
   AeroColorChip,
@@ -26,7 +26,7 @@ interface TrackPaletteDrawerProps {
   isMaximized: boolean;
   onFocus: () => void;
   onMove: (x: number, y: number) => void;
-  onResize: (w: number, h: number) => void;
+  onSetRect: (rect: DesktopWindowRect) => void;
   onMinimize: () => void;
   onToggleMaximize: () => void;
 }
@@ -43,7 +43,7 @@ export function TrackPaletteDrawer({
   isMaximized,
   onFocus,
   onMove,
-  onResize,
+  onSetRect,
   onMinimize,
   onToggleMaximize,
 }: TrackPaletteDrawerProps) {
@@ -51,19 +51,19 @@ export function TrackPaletteDrawer({
 
   return (
     <AeroWindow
-      title={`Tracks & Swatches (${includedCount}/${tracks.length})`}
-      icon={<ListOrdered className="h-3.5 w-3.5" />}
+      title={`Track Inspector (${includedCount}/${tracks.length})`}
+      iconSrc="/icons/tracks.svg"
       desktopMode={desktopMode}
       rect={rect}
-      minWidth={320}
-      minHeight={260}
+      minWidth={240}
+      minHeight={180}
       zIndex={zIndex}
       isActive={isActive}
       isMinimized={isMinimized}
       isMaximized={isMaximized}
       onFocus={onFocus}
       onMove={onMove}
-      onResize={onResize}
+      onSetRect={onSetRect}
       onMinimize={onMinimize}
       onToggleMaximize={onToggleMaximize}
     >

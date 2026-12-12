@@ -1,8 +1,15 @@
-import { extractVideoId } from './ytmUrlParser';
+import { extractVideoId, resizeYtmThumbnail } from './ytmUrlParser';
 
 export interface ParsedLikedSongEntry {
-  kind: 'videoId' | 'query';
+  kind: 'resolved' | 'videoId' | 'query';
   value: string;
+  resolvedTrack?: {
+    videoId: string;
+    title: string;
+    artist: string;
+    coverUrl: string;
+    highResCoverUrl: string;
+  };
 }
 
 function splitCsvLine(line: string): string[] {
@@ -31,11 +38,62 @@ function splitCsvLine(line: string): string[] {
 }
 
 /**
- * Parses Google Takeout CSV (liked-music.csv / music-library-songs.csv),
- * raw YouTube Music URLs, or "Song - Artist" lines.
+ * Parses JSON from the browser Liked Songs extractor, Google Takeout CSV
+ * (liked-music.csv / music-library-songs.csv), raw URLs, or "Song - Artist" lines.
  */
-export function parseLikedSongsText(rawText: string, maxEntries = 100): ParsedLikedSongEntry[] {
-  const lines = rawText
+export function parseLikedSongsText(rawText: string, maxEntries = 200): ParsedLikedSongEntry[] {
+  const trimmed = rawText.trim();
+  if (!trimmed) return [];
+
+  // 1. Check for JSON array from browser Liked Songs script
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed) as Array<{
+        videoId?: string;
+        title?: string;
+        artist?: string;
+        coverUrl?: string;
+      }>;
+      if (Array.isArray(parsed)) {
+        const out: ParsedLikedSongEntry[] = [];
+        const seen = new Set<string>();
+        for (const row of parsed) {
+          if (out.length >= maxEntries) break;
+          const vid = row.videoId ? extractVideoId(row.videoId) || row.videoId : null;
+          if (vid && row.title && row.coverUrl) {
+            if (seen.has(vid)) continue;
+            seen.add(vid);
+            out.push({
+              kind: 'resolved',
+              value: vid,
+              resolvedTrack: {
+                videoId: vid,
+                title: row.title,
+                artist: row.artist || 'YouTube Music Artist',
+                coverUrl: resizeYtmThumbnail(row.coverUrl, 226),
+                highResCoverUrl: resizeYtmThumbnail(row.coverUrl, 544),
+              },
+            });
+          } else if (vid) {
+            if (seen.has(vid)) continue;
+            seen.add(vid);
+            out.push({ kind: 'videoId', value: vid });
+          } else if (row.title) {
+            const q = [row.title, row.artist].filter(Boolean).join(' - ');
+            if (!seen.has(q.toLowerCase())) {
+              seen.add(q.toLowerCase());
+              out.push({ kind: 'query', value: q });
+            }
+          }
+        }
+        if (out.length > 0) return out;
+      }
+    } catch {
+      // fall through to line parser
+    }
+  }
+
+  const lines = trimmed
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
@@ -45,7 +103,6 @@ export function parseLikedSongsText(rawText: string, maxEntries = 100): ParsedLi
   const entries: ParsedLikedSongEntry[] = [];
   const seen = new Set<string>();
 
-  // Check if first line is a CSV header
   const firstCols = splitCsvLine(lines[0]).map((c) => c.toLowerCase());
   const videoIdCol = firstCols.findIndex((c) => c === 'video id' || c === 'videoid' || c === 'id');
   const titleCol = firstCols.findIndex((c) => c.includes('song title') || c === 'title' || c === 'name');

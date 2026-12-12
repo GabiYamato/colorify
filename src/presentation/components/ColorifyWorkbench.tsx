@@ -2,13 +2,6 @@
 
 import * as React from 'react';
 import {
-  FolderOpen,
-  LayoutGrid,
-  ListMusic,
-  ListOrdered,
-  SlidersHorizontal,
-} from 'lucide-react';
-import {
   AeroDesktopIcon,
   AeroLoginScreen,
   AeroTaskbar,
@@ -161,11 +154,11 @@ export function ColorifyWorkbench() {
     }));
   }, []);
 
-  const resizeWindow = React.useCallback(
-    (id: WindowId, width: number, height: number) => {
+  const setWindowRect = React.useCallback(
+    (id: WindowId, rect: DesktopWindowRect) => {
       setWindows((prev) => ({
         ...prev,
-        [id]: { ...prev[id], rect: { ...prev[id].rect, width, height } },
+        [id]: { ...prev[id], rect },
       }));
     },
     []
@@ -243,7 +236,7 @@ export function ColorifyWorkbench() {
     {
       id: 'sources',
       title: 'YouTube Music Sources',
-      icon: <ListMusic className="h-3.5 w-3.5" />,
+      iconSrc: '/icons/music.svg',
       isOpen: windows.sources.isOpen,
       isMinimized: windows.sources.isMinimized,
       isActive: activeId === 'sources',
@@ -251,7 +244,7 @@ export function ColorifyWorkbench() {
     {
       id: 'controls',
       title: 'Grid & Color Sorting',
-      icon: <SlidersHorizontal className="h-3.5 w-3.5" />,
+      iconSrc: '/icons/graphics.svg',
       isOpen: windows.controls.isOpen,
       isMinimized: windows.controls.isMinimized,
       isActive: activeId === 'controls',
@@ -259,7 +252,7 @@ export function ColorifyWorkbench() {
     {
       id: 'studio',
       title: 'Collage Studio',
-      icon: <LayoutGrid className="h-3.5 w-3.5" />,
+      iconSrc: '/icons/collage.svg',
       isOpen: windows.studio.isOpen,
       isMinimized: windows.studio.isMinimized,
       isActive: activeId === 'studio',
@@ -267,7 +260,7 @@ export function ColorifyWorkbench() {
     {
       id: 'tracks',
       title: `Track Inspector (${wb.tracks.length})`,
-      icon: <ListOrdered className="h-3.5 w-3.5" />,
+      iconSrc: '/icons/tracks.svg',
       isOpen: windows.tracks.isOpen,
       isMinimized: windows.tracks.isMinimized,
       isActive: activeId === 'tracks',
@@ -300,7 +293,7 @@ export function ColorifyWorkbench() {
               : 'flex flex-col gap-3 p-2.5 pb-14'
           }
         >
-          {/* Classic Windows Aero Desktop Shortcut Icons */}
+          {/* Classic Windows Aero Desktop Shortcut Icons (Public Domain Tango Icons) */}
           <div
             className={
               desktopMode
@@ -310,8 +303,7 @@ export function ColorifyWorkbench() {
           >
             <AeroDesktopIcon
               label="Playlist Maker"
-              icon={<FolderOpen className="h-6 w-6" />}
-              accentGradient="from-[#92e4ff] via-[#2b8ded] to-[#0c4592]"
+              iconSrc="/icons/folder.svg"
               selected={selectedIcon === 'playlist-maker'}
               onOpen={() => {
                 setSelectedIcon('playlist-maker');
@@ -320,8 +312,7 @@ export function ColorifyWorkbench() {
             />
             <AeroDesktopIcon
               label="Music Sources"
-              icon={<ListMusic className="h-6 w-6" />}
-              accentGradient="from-[#80f2dc] via-[#1ea896] to-[#0b5968]"
+              iconSrc="/icons/music.svg"
               selected={selectedIcon === 'sources'}
               onOpen={() => {
                 setSelectedIcon('sources');
@@ -330,8 +321,7 @@ export function ColorifyWorkbench() {
             />
             <AeroDesktopIcon
               label="Grid & Color Sort"
-              icon={<SlidersHorizontal className="h-6 w-6" />}
-              accentGradient="from-[#b6e6ff] via-[#3c83de] to-[#17468c]"
+              iconSrc="/icons/graphics.svg"
               selected={selectedIcon === 'controls'}
               onOpen={() => {
                 setSelectedIcon('controls');
@@ -340,8 +330,7 @@ export function ColorifyWorkbench() {
             />
             <AeroDesktopIcon
               label="Collage Studio"
-              icon={<LayoutGrid className="h-6 w-6" />}
-              accentGradient="from-[#a6d4ff] via-[#336fd6] to-[#123378]"
+              iconSrc="/icons/collage.svg"
               selected={selectedIcon === 'studio'}
               onOpen={() => {
                 setSelectedIcon('studio');
@@ -350,8 +339,7 @@ export function ColorifyWorkbench() {
             />
             <AeroDesktopIcon
               label="Track Inspector"
-              icon={<ListOrdered className="h-6 w-6" />}
-              accentGradient="from-[#b7f4b2] via-[#2ea653] to-[#105c32]"
+              iconSrc="/icons/tracks.svg"
               selected={selectedIcon === 'tracks'}
               onOpen={() => {
                 setSelectedIcon('tracks');
@@ -385,7 +373,7 @@ export function ColorifyWorkbench() {
               isMaximized={windows.sources.isMaximized}
               onFocus={() => focusWindow('sources')}
               onMove={(x, y) => moveWindow('sources', x, y)}
-              onResize={(w, h) => resizeWindow('sources', w, h)}
+              onSetRect={(r) => setWindowRect('sources', r)}
               onMinimize={() => minimizeWindow('sources')}
               onToggleMaximize={() => toggleMaximizeWindow('sources')}
             />
@@ -407,7 +395,7 @@ export function ColorifyWorkbench() {
               isMaximized={windows.controls.isMaximized}
               onFocus={() => focusWindow('controls')}
               onMove={(x, y) => moveWindow('controls', x, y)}
-              onResize={(w, h) => resizeWindow('controls', w, h)}
+              onSetRect={(r) => setWindowRect('controls', r)}
               onMinimize={() => minimizeWindow('controls')}
               onToggleMaximize={() => toggleMaximizeWindow('controls')}
             />
@@ -431,7 +419,7 @@ export function ColorifyWorkbench() {
               isMaximized={windows.studio.isMaximized}
               onFocus={() => focusWindow('studio')}
               onMove={(x, y) => moveWindow('studio', x, y)}
-              onResize={(w, h) => resizeWindow('studio', w, h)}
+              onSetRect={(r) => setWindowRect('studio', r)}
               onMinimize={() => minimizeWindow('studio')}
               onToggleMaximize={() => toggleMaximizeWindow('studio')}
             />
@@ -450,7 +438,7 @@ export function ColorifyWorkbench() {
               isMaximized={windows.tracks.isMaximized}
               onFocus={() => focusWindow('tracks')}
               onMove={(x, y) => moveWindow('tracks', x, y)}
-              onResize={(w, h) => resizeWindow('tracks', w, h)}
+              onSetRect={(r) => setWindowRect('tracks', r)}
               onMinimize={() => minimizeWindow('tracks')}
               onToggleMaximize={() => toggleMaximizeWindow('tracks')}
             />

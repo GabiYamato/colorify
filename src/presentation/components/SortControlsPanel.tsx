@@ -10,7 +10,6 @@ import {
   Palette,
   RectangleHorizontal,
   Shuffle,
-  SlidersHorizontal,
   Square,
 } from 'lucide-react';
 import type { CollageConfig } from '@/domain/entities/Collage';
@@ -52,7 +51,7 @@ interface SortControlsPanelProps {
   isMaximized: boolean;
   onFocus: () => void;
   onMove: (x: number, y: number) => void;
-  onResize: (w: number, h: number) => void;
+  onSetRect: (rect: DesktopWindowRect) => void;
   onMinimize: () => void;
   onToggleMaximize: () => void;
 }
@@ -110,25 +109,25 @@ export function SortControlsPanel({
   isMaximized,
   onFocus,
   onMove,
-  onResize,
+  onSetRect,
   onMinimize,
   onToggleMaximize,
 }: SortControlsPanelProps) {
   return (
     <AeroWindow
       title="Grid & Color Sorting"
-      icon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+      iconSrc="/icons/graphics.svg"
       desktopMode={desktopMode}
       rect={rect}
-      minWidth={290}
-      minHeight={260}
+      minWidth={220}
+      minHeight={160}
       zIndex={zIndex}
       isActive={isActive}
       isMinimized={isMinimized}
       isMaximized={isMaximized}
       onFocus={onFocus}
       onMove={onMove}
-      onResize={onResize}
+      onSetRect={onSetRect}
       onMinimize={onMinimize}
       onToggleMaximize={onToggleMaximize}
     >
