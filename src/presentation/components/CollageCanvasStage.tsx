@@ -3,11 +3,11 @@
 import * as React from 'react';
 import {
   Download,
-  Disc3,
+  FolderOpen,
   GripHorizontal,
+  LayoutGrid,
   Loader2,
   Palette,
-  Sparkles,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -25,6 +25,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  type DesktopWindowRect,
 } from '@/shared';
 
 interface CollageCanvasStageProps {
@@ -36,6 +37,19 @@ interface CollageCanvasStageProps {
   onSwapCells: (fromIndex: number, toIndex: number) => void;
   onImportExample: (url: string) => Promise<void>;
   onOpenPaletteDrawer: () => void;
+
+  // Desktop window props
+  desktopMode: boolean;
+  rect: DesktopWindowRect;
+  zIndex: number;
+  isActive: boolean;
+  isMinimized: boolean;
+  isMaximized: boolean;
+  onFocus: () => void;
+  onMove: (x: number, y: number) => void;
+  onResize: (w: number, h: number) => void;
+  onMinimize: () => void;
+  onToggleMaximize: () => void;
 }
 
 export function CollageCanvasStage({
@@ -47,6 +61,17 @@ export function CollageCanvasStage({
   onSwapCells,
   onImportExample,
   onOpenPaletteDrawer,
+  desktopMode,
+  rect,
+  zIndex,
+  isActive,
+  isMinimized,
+  isMaximized,
+  onFocus,
+  onMove,
+  onResize,
+  onMinimize,
+  onToggleMaximize,
 }: CollageCanvasStageProps) {
   const [hoveredTrack, setHoveredTrack] = React.useState<Track | null>(null);
   const [dragFromIndex, setDragFromIndex] = React.useState<number | null>(null);
@@ -60,38 +85,43 @@ export function CollageCanvasStage({
 
   return (
     <AeroWindow
-      title="Colorify Collage Studio"
-      icon={<Disc3 className="h-3.5 w-3.5" />}
-      className="h-full"
-      bodyClassName="flex flex-col gap-3"
-      badge={
-        hasTracks ? (
-          <Badge variant="emerald">
-            {grid.cols}×{grid.rows} • {grid.usedTracksCount} covers
-          </Badge>
-        ) : (
-          <Badge variant="aero">Ready</Badge>
-        )
+      title={
+        hasTracks
+          ? `Collage Studio — ${grid.cols}×${grid.rows} (${grid.usedTracksCount} covers)`
+          : 'Collage Studio'
       }
+      icon={<LayoutGrid className="h-3.5 w-3.5" />}
+      desktopMode={desktopMode}
+      rect={rect}
+      minWidth={400}
+      minHeight={340}
+      zIndex={zIndex}
+      isActive={isActive}
+      isMinimized={isMinimized}
+      isMaximized={isMaximized}
+      onFocus={onFocus}
+      onMove={onMove}
+      onResize={onResize}
+      onMinimize={onMinimize}
+      onToggleMaximize={onToggleMaximize}
+      bodyClassName="flex flex-col gap-2.5 overflow-hidden"
       headerActions={
         hasTracks ? (
-          <div className="hidden sm:flex items-center gap-1.5 mr-1">
-            <Button
-              variant="aero"
-              size="sm"
-              className="h-6 px-2 text-[10.5px]"
-              onClick={onOpenPaletteDrawer}
-            >
-              <Palette className="h-3 w-3 text-[#1768c7]" />
-              Inspect Tracks
-            </Button>
-          </div>
+          <Button
+            variant="aero"
+            size="sm"
+            className="hidden sm:inline-flex h-5 px-2 text-[10.5px]"
+            onClick={onOpenPaletteDrawer}
+          >
+            <Palette className="h-3 w-3 text-[#1759a8]" />
+            Tracks
+          </Button>
         ) : undefined
       }
     >
-      {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-sky-900/15 bg-gradient-to-b from-white to-[#eef5fc] px-3 py-2 shadow-sm">
-        <div className="flex items-center gap-2">
+      {/* Classic Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#9eb3c8] bg-gradient-to-b from-white to-[#e6eef7] px-2.5 py-1.5">
+        <div className="flex items-center gap-1.5">
           <Button
             variant="aero"
             size="sm"
@@ -101,7 +131,7 @@ export function CollageCanvasStage({
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </Button>
-          <span className="min-w-[3.2rem] text-center text-[11px] font-semibold tabular-nums text-slate-700">
+          <span className="min-w-[3rem] text-center text-[11px] font-semibold tabular-nums text-slate-800">
             {zoomPct}%
           </span>
           <Button
@@ -115,9 +145,9 @@ export function CollageCanvasStage({
           </Button>
 
           {hasTracks && (
-            <span className="hidden xl:inline-flex items-center gap-1 rounded-full bg-sky-100/80 px-2.5 py-0.5 text-[10.5px] font-medium text-[#0c3c75]">
+            <span className="hidden xl:inline-flex items-center gap-1 border border-[#b4c6d8] bg-white px-2 py-0.5 text-[10.5px] text-slate-700">
               <GripHorizontal className="h-3 w-3" />
-              Drag any tile to customize order
+              Drag tiles to swap
             </span>
           )}
         </div>
@@ -130,7 +160,7 @@ export function CollageCanvasStage({
               onValueChange={(v) => setTileSizePx(Number(v))}
               disabled={!hasTracks}
             >
-              <SelectTrigger className="h-7 text-[11px]">
+              <SelectTrigger className="h-6.5 text-[11px]">
                 <SelectValue placeholder="HD (300px)" />
               </SelectTrigger>
               <SelectContent>
@@ -149,7 +179,7 @@ export function CollageCanvasStage({
               }
               disabled={!hasTracks}
             >
-              <SelectTrigger className="h-7 text-[11px]">
+              <SelectTrigger className="h-6.5 text-[11px]">
                 <SelectValue placeholder="PNG" />
               </SelectTrigger>
               <SelectContent>
@@ -176,63 +206,57 @@ export function CollageCanvasStage({
             ) : (
               <Download className="h-3.5 w-3.5" />
             )}
-            {isExporting ? 'Rendering...' : 'Export Collage'}
+            {isExporting ? 'Rendering...' : 'Export'}
           </Button>
         </div>
       </div>
 
       {/* Main Collage Stage */}
-      <div className="relative flex min-h-[420px] flex-1 items-center justify-center overflow-auto rounded-[8px] border border-sky-900/20 bg-gradient-to-br from-[#dceaf8]/70 via-[#eef6ff]/70 to-[#cde3f8]/70 p-4 shadow-inner">
+      <div className="relative flex min-h-[240px] flex-1 items-center justify-center overflow-auto border border-[#8fa4ba] bg-[#dde6f0] p-4 shadow-inner">
         {!hasTracks ? (
-          <div className="aero-window max-w-md rounded-[12px] p-1.5 text-center">
-            <div className="aero-panel-inner space-y-3 rounded-[8px] px-6 py-7">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-gradient-to-b from-[#7cd4ff] via-[#2687eb] to-[#0f4896] text-white shadow-[0_6px_18px_rgba(20,90,180,0.4)]">
-                <Sparkles className="h-7 w-7" />
-              </div>
-              <h3 className="text-base font-bold text-[#0a2346]">
-                Turn Your YouTube Music Into Color Art
-              </h3>
-              <p className="text-xs leading-relaxed text-slate-600">
-                Import a playlist, combine multiple playlists, search a few favorite
-                songs, or paste your Liked Songs. Colorify analyzes every album cover
-                in OKLab color space and arranges them smoothly.
-              </p>
-              <div className="pt-1">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={isImporting}
-                  onClick={() => onImportExample(EXAMPLE_PLAYLIST_URL)}
-                >
-                  {isImporting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4" />
-                  )}
-                  {isImporting
-                    ? 'Loading Demo Playlist...'
-                    : 'Try Example Playlist (88 Songs)'}
-                </Button>
-              </div>
+          <div className="border border-[#7f9db9] bg-[#f4f7fb] p-5 text-center shadow-sm max-w-md">
+            <h3 className="text-sm font-bold text-slate-900">
+              No Album Covers Loaded Yet
+            </h3>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-slate-700">
+              Import a YouTube Music playlist, merge multiple playlists, search
+              songs, or import your Liked Songs using the Sources window.
+            </p>
+            <div className="mt-3">
+              <Button
+                variant="primary"
+                size="default"
+                disabled={isImporting}
+                onClick={() => onImportExample(EXAMPLE_PLAYLIST_URL)}
+              >
+                {isImporting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <FolderOpen className="h-3.5 w-3.5" />
+                )}
+                {isImporting
+                  ? 'Loading Example Playlist...'
+                  : 'Load Example Playlist (88 Songs)'}
+              </Button>
             </div>
           </div>
         ) : (
           <div
-            className="transition-transform duration-200 origin-center"
+            className="transition-transform duration-150 origin-center"
             style={{
               width: `${Math.min(100, zoomPct)}%`,
-              maxWidth: zoomPct > 100 ? `${zoomPct}%` : '720px',
+              maxWidth: zoomPct > 100 ? `${zoomPct}%` : '680px',
               transform: zoomPct > 100 ? `scale(${zoomPct / 100})` : undefined,
             }}
           >
             <div
-              className="mx-auto rounded-[10px] shadow-[0_18px_45px_rgba(5,20,48,0.38)] transition-all duration-300"
+              className="mx-auto rounded-[var(--ui-radius)] shadow-[0_10px_28px_rgba(5,20,48,0.34)] transition-all duration-200"
               style={{
                 backgroundColor: config.backgroundHex,
-                padding: config.showAeroFrame ? '14px' : `${config.gapPx}px`,
+                padding: config.showAeroFrame ? '12px' : `${config.gapPx}px`,
                 border: config.showAeroFrame
-                  ? '1px solid rgba(255,255,255,0.65)'
-                  : '1px solid rgba(15,35,70,0.25)',
+                  ? '1px solid rgba(255,255,255,0.6)'
+                  : '1px solid rgba(15,35,70,0.35)',
               }}
             >
               <div
@@ -317,9 +341,9 @@ export function CollageCanvasStage({
               </div>
 
               {config.showAeroFrame && (
-                <div className="mt-2.5 flex items-center justify-between px-0.5 text-[10.5px] font-semibold tracking-wide text-white/85">
+                <div className="mt-2 flex items-center justify-between px-0.5 text-[10.5px] font-semibold tracking-wide text-white/85">
                   <span>
-                    COLORIFY • {grid.usedTracksCount} TRACKS ({grid.cols}×{grid.rows})
+                    {grid.usedTracksCount} TRACKS ({grid.cols}×{grid.rows})
                   </span>
                   <span className="uppercase opacity-75">{config.sortMode}</span>
                 </div>
@@ -330,21 +354,21 @@ export function CollageCanvasStage({
       </div>
 
       {/* Bottom Hover Inspector Strip */}
-      <div className="flex min-h-[48px] items-center justify-between gap-3 rounded-[6px] border border-sky-900/15 bg-white/85 px-3 py-1.5">
+      <div className="flex min-h-[44px] shrink-0 items-center justify-between gap-3 border border-[#9eb3c8] bg-white px-2.5 py-1">
         {hoveredTrack ? (
           <>
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={hoveredTrack.coverUrl}
                 alt={hoveredTrack.title}
-                className="h-9 w-9 shrink-0 rounded-[4px] border border-slate-300 object-cover shadow-sm"
+                className="h-8 w-8 shrink-0 border border-slate-400 object-cover"
               />
               <div className="min-w-0">
                 <div className="truncate text-xs font-bold text-slate-900">
                   {hoveredTrack.title}
                 </div>
-                <div className="truncate text-[11px] text-slate-600">
+                <div className="truncate text-[10.5px] text-slate-600">
                   {hoveredTrack.artist}
                   {hoveredTrack.album ? ` • ${hoveredTrack.album}` : ''}
                 </div>
@@ -352,7 +376,7 @@ export function CollageCanvasStage({
             </div>
 
             {hoveredTrack.colorProfile && (
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <div className="hidden sm:flex items-center gap-1">
                   {hoveredTrack.colorProfile.paletteHexes.map((hex, i) => (
                     <AeroColorChip key={`${hex}-${i}`} hex={hex} size="sm" />
@@ -369,14 +393,14 @@ export function CollageCanvasStage({
             )}
           </>
         ) : (
-          <div className="flex w-full items-center justify-between text-[11px] text-slate-500">
+          <div className="flex w-full items-center justify-between text-[11px] text-slate-600">
             <span>
               {hasTracks
-                ? 'Hover any album cover to inspect its track details and extracted OKLab color palette.'
-                : 'Import a playlist or search songs on the left to build your color collage.'}
+                ? 'Hover any album cover to inspect track info and color palette.'
+                : 'Ready to import tracks.'}
             </span>
             {hasTracks && (
-              <span className="hidden sm:inline font-medium text-[#1662bc]">
+              <span className="hidden sm:inline font-medium text-[#1659a8]">
                 {config.shape === 'square' ? 'Square' : `Rectangle (${config.aspectRatio})`}
               </span>
             )}

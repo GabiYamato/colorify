@@ -2,13 +2,13 @@
 
 import * as React from 'react';
 import {
+  FolderOpen,
   Heart,
   Link2,
   ListMusic,
   Loader2,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -18,7 +18,6 @@ import { EXAMPLE_PLAYLIST_URL } from '../hooks/useColorifyWorkbench';
 import {
   AeroProgressBar,
   AeroWindow,
-  Badge,
   Button,
   Input,
   ScrollArea,
@@ -27,6 +26,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  type DesktopWindowRect,
 } from '@/shared';
 
 interface SourceImporterPanelProps {
@@ -45,6 +45,19 @@ interface SourceImporterPanelProps {
   onAddSearchHit: (hit: SearchTrackHit) => Promise<void>;
   onRemoveSource: (sourceId: string) => void;
   onClearAll: () => void;
+
+  // Desktop window props
+  desktopMode: boolean;
+  rect: DesktopWindowRect;
+  zIndex: number;
+  isActive: boolean;
+  isMinimized: boolean;
+  isMaximized: boolean;
+  onFocus: () => void;
+  onMove: (x: number, y: number) => void;
+  onResize: (w: number, h: number) => void;
+  onMinimize: () => void;
+  onToggleMaximize: () => void;
 }
 
 export function SourceImporterPanel({
@@ -63,11 +76,21 @@ export function SourceImporterPanel({
   onAddSearchHit,
   onRemoveSource,
   onClearAll,
+  desktopMode,
+  rect,
+  zIndex,
+  isActive,
+  isMinimized,
+  isMaximized,
+  onFocus,
+  onMove,
+  onResize,
+  onMinimize,
+  onToggleMaximize,
 }: SourceImporterPanelProps) {
   const [urlText, setUrlText] = React.useState('');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [likedText, setLikedText] = React.useState('');
-  const [collapsed, setCollapsed] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleLoadExample = async () => {
@@ -90,15 +113,21 @@ export function SourceImporterPanel({
 
   return (
     <AeroWindow
-      title="1. YouTube Music Sources"
+      title="YouTube Music Sources"
       icon={<ListMusic className="h-3.5 w-3.5" />}
-      badge={
-        sources.length > 0 ? (
-          <Badge variant="blue">{sources.length} active</Badge>
-        ) : undefined
-      }
-      collapsed={collapsed}
-      onToggleCollapse={() => setCollapsed((c) => !c)}
+      desktopMode={desktopMode}
+      rect={rect}
+      minWidth={290}
+      minHeight={240}
+      zIndex={zIndex}
+      isActive={isActive}
+      isMinimized={isMinimized}
+      isMaximized={isMaximized}
+      onFocus={onFocus}
+      onMove={onMove}
+      onResize={onResize}
+      onMinimize={onMinimize}
+      onToggleMaximize={onToggleMaximize}
     >
       <Tabs defaultValue="playlists" className="w-full">
         <TabsList>
@@ -116,20 +145,18 @@ export function SourceImporterPanel({
           </TabsTrigger>
         </TabsList>
 
-        {/* PLAYLISTS (SINGLE OR MULTIPLE) */}
-        <TabsContent value="playlists" className="space-y-2.5">
-          <p className="text-[11px] leading-relaxed text-slate-600">
-            Paste one or multiple YouTube Music playlist URLs (one per line) to merge
-            their album covers.
+        <TabsContent value="playlists" className="space-y-2">
+          <p className="text-[11px] leading-snug text-slate-700">
+            Paste one or more YouTube Music playlist URLs (one per line).
           </p>
           <textarea
             value={urlText}
             onChange={(e) => setUrlText(e.target.value)}
-            rows={3}
+            rows={2}
             placeholder={
               'https://music.youtube.com/playlist?list=PL...\nhttps://music.youtube.com/watch?v=...'
             }
-            className="aero-input w-full resize-none rounded-[5px] p-2 text-xs leading-snug"
+            className="aero-input w-full resize-none p-1.5 text-xs leading-snug"
           />
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
@@ -144,23 +171,22 @@ export function SourceImporterPanel({
               ) : (
                 <Plus className="h-3.5 w-3.5" />
               )}
-              {isImporting ? 'Fetching Covers...' : 'Import Playlist(s)'}
+              {isImporting ? 'Fetching...' : 'Import'}
             </Button>
             <Button
               variant="aero"
               size="sm"
               disabled={isImporting}
               onClick={handleLoadExample}
-              title="Test with SHED A TEAR (88 tracks)"
+              title="Load SHED A TEAR example playlist (88 tracks)"
             >
-              <Sparkles className="h-3.5 w-3.5 text-sky-600" />
-              Demo (88)
+              <FolderOpen className="h-3.5 w-3.5 text-slate-700" />
+              Example (88)
             </Button>
           </div>
         </TabsContent>
 
-        {/* SEARCH OR ADD INDIVIDUAL SONGS */}
-        <TabsContent value="songs" className="space-y-2.5">
+        <TabsContent value="songs" className="space-y-2">
           <form
             className="flex gap-1.5"
             onSubmit={(e) => {
@@ -171,7 +197,7 @@ export function SourceImporterPanel({
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search song or artist on YT Music..."
+              placeholder="Search song or artist..."
             />
             <Button
               type="submit"
@@ -188,35 +214,33 @@ export function SourceImporterPanel({
           </form>
 
           {searchResults.length > 0 && (
-            <ScrollArea className="h-44 rounded-[5px] border border-sky-900/20 bg-white/75 p-1.5">
+            <ScrollArea className="h-36 border border-[#8fa4ba] bg-white p-1">
               <div className="space-y-1">
                 {searchResults.map((hit) => (
                   <div
                     key={hit.videoId}
-                    className="flex items-center gap-2 rounded-[4px] p-1 hover:bg-sky-100/75 transition-colors"
+                    className="flex items-center gap-2 p-1 hover:bg-[#dcebfa]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={hit.coverUrl}
                       alt={hit.title}
-                      className="h-9 w-9 shrink-0 rounded-[3px] border border-slate-300 object-cover"
+                      className="h-8 w-8 shrink-0 border border-slate-400 object-cover"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[11.5px] font-semibold text-slate-900">
+                      <div className="truncate text-[11px] font-semibold text-slate-900">
                         {hit.title}
                       </div>
-                      <div className="truncate text-[10.5px] text-slate-600">
+                      <div className="truncate text-[10px] text-slate-600">
                         {hit.artist}
-                        {hit.duration ? ` • ${hit.duration}` : ''}
                       </div>
                     </div>
                     <Button
                       variant="aero"
                       size="sm"
-                      className="h-7 px-2"
+                      className="h-6 px-2"
                       onClick={() => onAddSearchHit(hit)}
                     >
-                      <Plus className="h-3 w-3" />
                       Add
                     </Button>
                   </div>
@@ -226,27 +250,19 @@ export function SourceImporterPanel({
           )}
         </TabsContent>
 
-        {/* LIKED SONGS */}
-        <TabsContent value="liked" className="space-y-2.5">
-          <div className="rounded-[5px] border border-sky-700/25 bg-sky-50/85 p-2 text-[10.5px] leading-relaxed text-slate-700">
-            <strong className="text-[#0c3c75]">Tip:</strong> YouTube Music keeps{' '}
-            <em>Liked Songs</em> private. Either upload a Google Takeout{' '}
-            <code className="rounded bg-white px-1 py-0.5 text-[10px]">
-              liked-music.csv
-            </code>
-            , paste track names/URLs below, or in YT Music select your Liked Songs →{' '}
-            <strong>Save to Unlisted Playlist</strong> and paste the link in the
-            Playlists tab.
+        <TabsContent value="liked" className="space-y-2">
+          <div className="border border-[#9eb3c8] bg-[#f6f9fc] p-1.5 text-[10.5px] leading-snug text-slate-700">
+            Upload Google Takeout <code>liked-music.csv</code>, paste song URLs /
+            &ldquo;Title - Artist&rdquo; lines, or save Liked Songs to an Unlisted
+            Playlist and paste its link.
           </div>
 
           <textarea
             value={likedText}
             onChange={(e) => setLikedText(e.target.value)}
-            rows={3}
-            placeholder={
-              'Paste CSV, song URLs, or lines like:\nDandelions - Ruth B.\nMidnight City - M83'
-            }
-            className="aero-input w-full resize-none rounded-[5px] p-2 text-xs leading-snug"
+            rows={2}
+            placeholder={'Dandelions - Ruth B.\nMidnight City - M83'}
+            className="aero-input w-full resize-none p-1.5 text-xs leading-snug"
           />
 
           <input
@@ -270,7 +286,7 @@ export function SourceImporterPanel({
               ) : (
                 <Heart className="h-3.5 w-3.5" />
               )}
-              Resolve Tracks
+              Resolve
             </Button>
             <Button
               variant="aero"
@@ -286,16 +302,14 @@ export function SourceImporterPanel({
       </Tabs>
 
       {/* Deduplicate option */}
-      <div className="mt-3 flex items-center justify-between border-t border-sky-900/15 pt-2.5">
-        <span className="text-[11px] font-medium text-slate-700">
-          Skip duplicate songs across sources
-        </span>
+      <div className="mt-2.5 flex items-center justify-between border-t border-[#c3d0de] pt-2">
+        <span className="text-[11px] text-slate-800">Skip duplicate songs</span>
         <Switch checked={deduplicate} onCheckedChange={onChangeDeduplicate} />
       </div>
 
       {/* Color analysis progress */}
       {analysisProgress && (
-        <div className="mt-2.5">
+        <div className="mt-2">
           <AeroProgressBar
             value={pct}
             label={`Analyzing cover colors (${analysisProgress.completed}/${analysisProgress.total})`}
@@ -303,44 +317,44 @@ export function SourceImporterPanel({
         </div>
       )}
 
-      {/* Status / Error feedback */}
+      {/* Neutral Classic Windows Status / Error */}
       {importError && (
-        <div className="mt-2.5 rounded-[5px] border border-red-400/70 bg-red-50/90 px-2.5 py-1.5 text-[11px] font-medium text-red-800">
+        <div className="mt-2 border border-red-400 bg-[#fff5f5] px-2 py-1 text-[11px] text-red-900">
           {importError}
         </div>
       )}
       {statusMessage && !importError && (
-        <div className="mt-2.5 rounded-[5px] border border-emerald-500/45 bg-emerald-50/85 px-2.5 py-1.5 text-[11px] font-medium text-emerald-900">
+        <div className="mt-2 border border-[#9eb3c8] bg-white px-2 py-1 text-[11px] text-slate-800">
           {statusMessage}
         </div>
       )}
 
       {/* Loaded sources list */}
       {sources.length > 0 && (
-        <div className="mt-3 space-y-1.5 border-t border-sky-900/15 pt-2.5">
+        <div className="mt-2.5 space-y-1 border-t border-[#c3d0de] pt-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-slate-700">
-              Loaded Sources
+            <span className="text-[11px] font-semibold text-slate-800">
+              Loaded Sources ({sources.length})
             </span>
             <button
               type="button"
               onClick={onClearAll}
-              className="text-[10.5px] font-medium text-red-700 hover:underline cursor-pointer"
+              className="text-[10.5px] text-slate-700 underline hover:text-red-700 cursor-pointer"
             >
               Clear all
             </button>
           </div>
-          <div className="max-h-28 space-y-1 overflow-y-auto pr-0.5">
+          <div className="max-h-24 space-y-1 overflow-y-auto">
             {sources.map((src) => (
               <div
                 key={src.id}
-                className="flex items-center justify-between gap-2 rounded-[4px] border border-sky-900/15 bg-white/70 px-2 py-1 text-[11px]"
+                className="flex items-center justify-between gap-2 border border-[#b4c3d3] bg-white px-2 py-1 text-[11px]"
               >
                 <div className="min-w-0">
-                  <div className="truncate font-semibold text-slate-800">
+                  <div className="truncate font-semibold text-slate-900">
                     {src.title}
                   </div>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-[10px] text-slate-600">
                     {src.trackCount} track{src.trackCount === 1 ? '' : 's'}
                   </div>
                 </div>
@@ -348,7 +362,7 @@ export function SourceImporterPanel({
                   type="button"
                   onClick={() => onRemoveSource(src.id)}
                   title="Remove source"
-                  className="rounded p-1 text-slate-500 hover:bg-red-100 hover:text-red-700 cursor-pointer"
+                  className="p-0.5 text-slate-500 hover:bg-slate-200 hover:text-red-700 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

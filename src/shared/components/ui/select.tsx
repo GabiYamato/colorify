@@ -16,14 +16,14 @@ export const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'aero-btn flex h-8 w-full items-center justify-between rounded-[4px] px-2.5 py-1 text-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-400/60',
+      'aero-btn flex h-7 w-full items-center justify-between gap-1 rounded-[var(--ui-radius)] px-2 py-1 text-xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-50 disabled:cursor-not-allowed',
       className
     )}
     {...props}
   >
-    {children}
+    <span className="truncate">{children}</span>
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+      <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-75" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -38,8 +38,8 @@ export const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        'z-50 min-w-[8rem] overflow-hidden rounded-[6px] border border-sky-900/35 bg-white/95 backdrop-blur-xl p-1 text-slate-900 shadow-[0_12px_32px_rgba(6,24,56,0.3)]',
-        position === 'popper' && 'translate-y-1',
+        'z-[120] min-w-[8rem] overflow-hidden rounded-[var(--ui-radius)] border border-[#647b96] bg-white p-0.5 text-slate-900 shadow-[2px_4px_10px_rgba(0,0,0,0.28)]',
+        position === 'popper' && 'translate-y-0.5',
         className
       )}
       {...props}
@@ -57,15 +57,15 @@ export const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-pointer select-none items-center rounded-[4px] py-1.5 pl-7 pr-2 text-xs outline-none',
-      'focus:bg-gradient-to-b focus:from-[#e6f3ff] focus:to-[#c7e4ff] focus:text-[#0b2a52]',
+      'relative flex w-full cursor-pointer select-none items-center rounded-[var(--ui-radius)] py-1 pl-6 pr-2 text-xs outline-none',
+      'focus:bg-[#3399ff] focus:text-white',
       className
     )}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute left-1.5 flex h-3.5 w-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <Check className="h-3.5 w-3.5 text-[#1768c7]" />
+        <Check className="h-3 w-3" />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

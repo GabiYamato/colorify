@@ -23,13 +23,13 @@ export function AeroColorChip({
     <span
       title={title || hex}
       className={cn(
-        'relative inline-block shrink-0 rounded-full border border-slate-900/35 shadow-[0_1px_3px_rgba(0,0,0,0.28)] overflow-hidden',
+        'relative inline-block shrink-0 rounded-[var(--ui-radius)] border border-slate-700/70 shadow-sm overflow-hidden',
         dims,
         className
       )}
       style={{ backgroundColor: hex }}
     >
-      <span className="pointer-events-none absolute inset-x-0.5 top-0.5 h-[42%] rounded-full bg-gradient-to-b from-white/75 to-white/5" />
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-[40%] bg-gradient-to-b from-white/45 to-transparent" />
     </span>
   );
 }

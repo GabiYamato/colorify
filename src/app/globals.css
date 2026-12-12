@@ -1,13 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --aero-glass-bg: rgba(235, 245, 255, 0.56);
-  --aero-glass-dark: rgba(16, 42, 76, 0.58);
-  --aero-border-inner: rgba(255, 255, 255, 0.78);
-  --aero-border-outer: rgba(12, 34, 68, 0.42);
+  --aero-glass-bg: rgba(196, 222, 248, 0.56);
+  --aero-border-inner: rgba(255, 255, 255, 0.85);
+  --aero-border-outer: rgba(12, 34, 68, 0.55);
   --aero-accent: #1f80eb;
-  --aero-glow: rgba(74, 182, 255, 0.65);
-  --font-aero: "Segoe UI", var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --ui-radius: 0px;
+  --font-aero: "Segoe UI", Tahoma, var(--font-geist-sans), system-ui, sans-serif;
+}
+
+[data-ui-corners="rounded"] {
+  --ui-radius: 6px;
+}
+
+[data-ui-corners="sharp"] {
+  --ui-radius: 0px;
 }
 
 @theme inline {
@@ -19,41 +26,51 @@ html,
 body {
   height: 100%;
   font-family: var(--font-aero);
-  color: #0b1c33;
+  color: #111827;
   overflow-x: hidden;
 }
 
-/* Windows Aero Glass Frame */
+/* Classic Windows Vista / 7 Aero Glass Window Frame */
 .aero-window {
   background: linear-gradient(
     180deg,
-    rgba(240, 248, 255, 0.72) 0%,
-    rgba(218, 236, 252, 0.54) 38%,
-    rgba(202, 226, 248, 0.58) 100%
+    rgba(222, 238, 252, 0.78) 0%,
+    rgba(192, 219, 245, 0.62) 45%,
+    rgba(176, 208, 240, 0.66) 100%
   );
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1px solid rgba(15, 42, 82, 0.42);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(18, 45, 82, 0.62);
+  border-radius: var(--ui-radius);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
-    0 20px 50px rgba(4, 20, 48, 0.36),
-    0 4px 12px rgba(4, 20, 48, 0.2);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    0 12px 32px rgba(4, 18, 42, 0.42),
+    0 2px 6px rgba(4, 18, 42, 0.25);
 }
 
-.aero-panel-inner {
+.aero-window-inactive {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(244, 249, 255, 0.82) 100%
+    rgba(228, 236, 245, 0.68) 0%,
+    rgba(208, 220, 235, 0.58) 100%
   );
-  border: 1px solid rgba(130, 165, 205, 0.55);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 1px 3px rgba(10, 35, 70, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 6px 18px rgba(4, 18, 42, 0.28);
 }
 
-/* Diagonal Aero Titlebar Reflection */
+/* Classic Windows Client Interior */
+.aero-panel-inner {
+  background: #f0f4f9;
+  border: 1px solid #7f9db9;
+  border-radius: var(--ui-radius);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Classic Diagonal Aero Titlebar Reflection */
 .aero-titlebar-sheen {
   background: linear-gradient(
     135deg,
@@ -66,121 +83,122 @@ body {
 
 .aero-title-halo {
   text-shadow:
-    0 0 8px rgba(255, 255, 255, 0.95),
-    0 1px 2px rgba(255, 255, 255, 0.85);
+    0 0 7px rgba(255, 255, 255, 0.96),
+    0 1px 1px rgba(255, 255, 255, 0.85);
 }
 
-/* Glossy Vista / Win7 Gel Buttons */
+/* Old-School Vista / Win7 Rectangular Gel Buttons */
 .aero-btn {
   background: linear-gradient(
     180deg,
-    #ffffff 0%,
-    #eaf3fc 48%,
-    #d2e4f7 51%,
-    #e5f1fc 100%
+    #f9fbfd 0%,
+    #e5eef7 48%,
+    #d0e0f0 51%,
+    #e1ecf7 100%
   );
-  border: 1px solid #6e92b8;
-  color: #0e2644;
+  border: 1px solid #707070;
+  border-radius: var(--ui-radius);
+  color: #111827;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 1px 2px rgba(10, 35, 70, 0.14);
-  transition: all 140ms ease;
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  transition: all 120ms ease;
 }
 
 .aero-btn:hover:not(:disabled) {
   background: linear-gradient(
     180deg,
-    #ffffff 0%,
-    #dff0ff 48%,
-    #b7ddff 51%,
-    #d9eeff 100%
+    #f3f9ff 0%,
+    #d8ecff 48%,
+    #b7dcff 51%,
+    #d2eaff 100%
   );
-  border-color: #2f7bd1;
+  border-color: #3c7fb1;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    0 0 10px rgba(72, 175, 255, 0.55);
+    0 0 6px rgba(60, 155, 235, 0.45);
 }
 
 .aero-btn:active:not(:disabled) {
   background: linear-gradient(
     180deg,
-    #c6ddf5 0%,
-    #b4d4f2 50%,
-    #d3e8fb 100%
+    #c2d8ee 0%,
+    #b1cde8 50%,
+    #cee3f5 100%
   );
-  box-shadow: inset 0 1px 3px rgba(10, 40, 80, 0.25);
+  box-shadow: inset 0 1px 2px rgba(10, 40, 80, 0.28);
 }
 
 .aero-btn-primary {
   background: linear-gradient(
     180deg,
-    #77c5ff 0%,
-    #3297f5 48%,
-    #1572d4 51%,
-    #2d8ef0 100%
+    #70c0ff 0%,
+    #2f92f0 48%,
+    #146dc9 51%,
+    #2988e8 100%
   );
-  border: 1px solid #104e96;
+  border: 1px solid #134a85;
+  border-radius: var(--ui-radius);
   color: #ffffff;
   text-shadow: 0 -1px 0 rgba(7, 41, 88, 0.55);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 2px 6px rgba(14, 72, 145, 0.35);
-  transition: all 140ms ease;
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  transition: all 120ms ease;
 }
 
 .aero-btn-primary:hover:not(:disabled) {
   background: linear-gradient(
     180deg,
-    #95d3ff 0%,
-    #45a6ff 48%,
-    #1b82ea 51%,
-    #43a2ff 100%
+    #8dd0ff 0%,
+    #42a1fc 48%,
+    #1b7ee0 51%,
+    #3d9bf7 100%
   );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 0 14px rgba(70, 185, 255, 0.72);
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 0 10px rgba(66, 178, 255, 0.6);
 }
 
 .aero-btn-primary:active:not(:disabled) {
   background: linear-gradient(
     180deg,
-    #1566bd 0%,
-    #1159a8 50%,
-    #1b74d1 100%
+    #145fae 0%,
+    #105299 50%,
+    #196bc2 100%
   );
 }
 
 .aero-input {
-  background: rgba(255, 255, 255, 0.92);
+  background: #ffffff;
   border: 1px solid #7f9db9;
-  box-shadow:
-    inset 0 1px 2px rgba(15, 45, 85, 0.14),
-    0 1px 0 rgba(255, 255, 255, 0.75);
-  color: #0b1c33;
+  border-radius: var(--ui-radius);
+  box-shadow: inset 0 1px 2px rgba(15, 35, 65, 0.12);
+  color: #111827;
 }
 
 .aero-input:focus {
   outline: none;
   border-color: #2584e8;
   box-shadow:
-    inset 0 1px 2px rgba(15, 45, 85, 0.1),
-    0 0 0 3px rgba(64, 169, 255, 0.35);
+    inset 0 1px 2px rgba(15, 35, 65, 0.1),
+    0 0 0 2px rgba(64, 169, 255, 0.35);
 }
 
-/* Windows 7 Taskbar Superbar */
+/* Classic Windows 7 Superbar Taskbar */
 .aero-taskbar {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.42) 0%,
-    rgba(165, 208, 246, 0.36) 8%,
-    rgba(22, 62, 112, 0.68) 49%,
-    rgba(12, 40, 80, 0.8) 51%,
-    rgba(18, 55, 102, 0.75) 100%
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(165, 206, 244, 0.38) 6%,
+    rgba(24, 62, 110, 0.74) 49%,
+    rgba(12, 38, 76, 0.86) 51%,
+    rgba(18, 52, 98, 0.82) 100%
   );
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border-top: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 -6px 26px rgba(4, 18, 42, 0.4);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border-top: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 -4px 18px rgba(4, 18, 42, 0.42);
 }
 
 /* Vista/7 Emerald Progress Pulse */
@@ -197,23 +215,22 @@ body {
   animation: aero-pulse-sweep 1.7s ease-in-out infinite;
 }
 
-/* Custom sleek Aero scrollbar */
+/* Classic Windows Scrollbar */
 ::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 11px;
+  height: 11px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(210, 228, 248, 0.45);
-  border-radius: 6px;
+  background: #e4eaf2;
+  border-left: 1px solid #c3cedb;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #b8d5f2 0%, #86b3e0 100%);
-  border: 1px solid rgba(70, 115, 165, 0.55);
-  border-radius: 6px;
+  background: linear-gradient(180deg, #dde6f0 0%, #c1d0e2 100%);
+  border: 1px solid #8c9eb2;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #9ec8f2 0%, #64a0de 100%);
+  background: linear-gradient(180deg, #c6dcf2 0%, #9dc1e6 100%);
 }

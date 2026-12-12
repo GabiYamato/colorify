@@ -32,6 +32,7 @@ import {
   SelectValue,
   Slider,
   Switch,
+  type DesktopWindowRect,
 } from '@/shared';
 
 interface SortControlsPanelProps {
@@ -39,6 +40,21 @@ interface SortControlsPanelProps {
   onUpdateConfig: (patch: Partial<CollageConfig>) => void;
   onShuffleCustom: () => void;
   trackCount: number;
+  sharpCorners: boolean;
+  onToggleSharpCorners: (val: boolean) => void;
+
+  // Desktop window props
+  desktopMode: boolean;
+  rect: DesktopWindowRect;
+  zIndex: number;
+  isActive: boolean;
+  isMinimized: boolean;
+  isMaximized: boolean;
+  onFocus: () => void;
+  onMove: (x: number, y: number) => void;
+  onResize: (w: number, h: number) => void;
+  onMinimize: () => void;
+  onToggleMaximize: () => void;
 }
 
 const SORT_OPTIONS: Array<{
@@ -50,31 +66,31 @@ const SORT_OPTIONS: Array<{
   {
     id: 'top-to-bottom',
     label: 'Top → Bottom',
-    desc: 'Smooth rows cascading downward',
+    desc: 'Rows cascading downward',
     icon: <ArrowDown className="h-3.5 w-3.5" />,
   },
   {
     id: 'bottom-to-top',
     label: 'Bottom → Top',
-    desc: 'Rising color flow upward',
+    desc: 'Color flow upward',
     icon: <ArrowUp className="h-3.5 w-3.5" />,
   },
   {
     id: 'gradient',
     label: '2D Gradient',
-    desc: 'Perceptual OKLab 2D color field',
+    desc: 'OKLab 2D color field',
     icon: <Palette className="h-3.5 w-3.5" />,
   },
   {
     id: 'center-outward',
     label: 'Center → Outward',
-    desc: 'Radial bloom from grid center',
+    desc: 'Radial from center',
     icon: <Compass className="h-3.5 w-3.5" />,
   },
   {
     id: 'custom',
     label: 'Custom Drag',
-    desc: 'Drag & swap any cover tile',
+    desc: 'Drag & swap any cover',
     icon: <Hand className="h-3.5 w-3.5" />,
   },
 ];
@@ -84,21 +100,43 @@ export function SortControlsPanel({
   onUpdateConfig,
   onShuffleCustom,
   trackCount,
+  sharpCorners,
+  onToggleSharpCorners,
+  desktopMode,
+  rect,
+  zIndex,
+  isActive,
+  isMinimized,
+  isMaximized,
+  onFocus,
+  onMove,
+  onResize,
+  onMinimize,
+  onToggleMaximize,
 }: SortControlsPanelProps) {
-  const [collapsed, setCollapsed] = React.useState(false);
-
   return (
     <AeroWindow
-      title="2. Grid & Color Sorting"
+      title="Grid & Color Sorting"
       icon={<SlidersHorizontal className="h-3.5 w-3.5" />}
-      collapsed={collapsed}
-      onToggleCollapse={() => setCollapsed((c) => !c)}
+      desktopMode={desktopMode}
+      rect={rect}
+      minWidth={290}
+      minHeight={260}
+      zIndex={zIndex}
+      isActive={isActive}
+      isMinimized={isMinimized}
+      isMaximized={isMaximized}
+      onFocus={onFocus}
+      onMove={onMove}
+      onResize={onResize}
+      onMinimize={onMinimize}
+      onToggleMaximize={onToggleMaximize}
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {/* GRID SHAPE */}
         <div className="space-y-2">
-          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
-            <Grid className="h-3.5 w-3.5 text-[#1768c7]" />
+          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-900">
+            <Grid className="h-3.5 w-3.5 text-[#1759a8]" />
             Collage Shape
           </label>
           <div className="grid grid-cols-2 gap-1.5">
@@ -120,10 +158,10 @@ export function SortControlsPanel({
             </Button>
           </div>
 
-          {config.shape === 'rectangle' && (
-            <div className="grid grid-cols-2 gap-2 pt-1">
+          {config.shape === 'rectangle' ? (
+            <div className="grid grid-cols-2 gap-1.5 pt-0.5">
               <div>
-                <span className="mb-1 block text-[10.5px] font-medium text-slate-600">
+                <span className="mb-0.5 block text-[10.5px] text-slate-700">
                   Aspect Ratio
                 </span>
                 <Select
@@ -136,18 +174,18 @@ export function SortControlsPanel({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="16:9">16:9 Widescreen</SelectItem>
+                    <SelectItem value="16:9">16:9 Wide</SelectItem>
                     <SelectItem value="4:3">4:3 Classic</SelectItem>
                     <SelectItem value="3:2">3:2 Photo</SelectItem>
                     <SelectItem value="2:3">2:3 Portrait</SelectItem>
-                    <SelectItem value="9:16">9:16 Phone Wallpaper</SelectItem>
-                    <SelectItem value="custom-cols">Custom Columns</SelectItem>
+                    <SelectItem value="9:16">9:16 Tall</SelectItem>
+                    <SelectItem value="custom-cols">Custom Cols</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
               <div>
-                <span className="mb-1 block text-[10.5px] font-medium text-slate-600">
+                <span className="mb-0.5 block text-[10.5px] text-slate-700">
                   Grid Fill
                 </span>
                 <Select
@@ -160,18 +198,16 @@ export function SortControlsPanel({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="preserve-all">Keep All Songs</SelectItem>
-                    <SelectItem value="trim-to-fit">Trim to Exact Grid</SelectItem>
-                    <SelectItem value="repeat-to-fill">Repeat to Fill</SelectItem>
+                    <SelectItem value="preserve-all">Keep All</SelectItem>
+                    <SelectItem value="trim-to-fit">Trim to Fit</SelectItem>
+                    <SelectItem value="repeat-to-fill">Repeat Fill</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
-          )}
-
-          {config.shape === 'square' && (
-            <div className="pt-1">
-              <span className="mb-1 block text-[10.5px] font-medium text-slate-600">
+          ) : (
+            <div>
+              <span className="mb-0.5 block text-[10.5px] text-slate-700">
                 Square Fit Mode
               </span>
               <Select
@@ -186,14 +222,14 @@ export function SortControlsPanel({
                 <SelectContent>
                   <SelectItem value="preserve-all">Keep All Songs</SelectItem>
                   <SelectItem value="trim-to-fit">Trim to Exact Square (N×N)</SelectItem>
-                  <SelectItem value="repeat-to-fill">Repeat Covers to Fill Square</SelectItem>
+                  <SelectItem value="repeat-to-fill">Repeat to Fill Square</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           )}
 
           {config.shape === 'rectangle' && config.aspectRatio === 'custom-cols' && (
-            <div className="space-y-1.5 pt-1">
+            <div className="space-y-1 pt-0.5">
               <div className="flex justify-between text-[11px] text-slate-700">
                 <span>Columns</span>
                 <span className="font-semibold">{config.customColumns}</span>
@@ -210,11 +246,11 @@ export function SortControlsPanel({
         </div>
 
         {/* SORT MODE */}
-        <div className="space-y-2 border-t border-sky-900/15 pt-3">
-          <label className="block text-[11px] font-semibold text-slate-800">
+        <div className="space-y-1.5 border-t border-[#c3d0de] pt-2.5">
+          <label className="block text-[11px] font-semibold text-slate-900">
             Color Sorting Algorithm
           </label>
-          <div className="grid grid-cols-1 gap-1.5">
+          <div className="grid grid-cols-1 gap-1">
             {SORT_OPTIONS.map((opt) => {
               const active = config.sortMode === opt.id;
               return (
@@ -222,15 +258,13 @@ export function SortControlsPanel({
                   key={opt.id}
                   type="button"
                   onClick={() => onUpdateConfig({ sortMode: opt.id })}
-                  className={`flex items-center gap-2.5 rounded-[5px] border px-2.5 py-1.5 text-left transition-all cursor-pointer ${
-                    active
-                      ? 'aero-btn-primary border-[#104e96]'
-                      : 'aero-btn border-[#82a5cc]'
+                  className={`flex items-center gap-2 border px-2 py-1 text-left cursor-pointer ${
+                    active ? 'aero-btn-primary' : 'aero-btn'
                   }`}
                 >
                   <span className="shrink-0">{opt.icon}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11.5px] font-semibold leading-tight">
+                    <div className="text-[11px] font-semibold leading-tight">
                       {opt.label}
                     </div>
                     <div
@@ -249,8 +283,8 @@ export function SortControlsPanel({
 
         {/* MODE-SPECIFIC PARAMETERS */}
         {(config.sortMode === 'top-to-bottom' || config.sortMode === 'bottom-to-top') && (
-          <div className="space-y-1.5 rounded-[5px] border border-sky-700/20 bg-sky-50/75 p-2.5">
-            <span className="block text-[11px] font-semibold text-[#0e396e]">
+          <div className="space-y-1 border border-[#9eb3c8] bg-white p-2">
+            <span className="block text-[10.5px] font-semibold text-slate-800">
               Sort Axis Metric
             </span>
             <Select
@@ -273,9 +307,9 @@ export function SortControlsPanel({
         )}
 
         {config.sortMode === 'gradient' && (
-          <div className="space-y-2.5 rounded-[5px] border border-sky-700/20 bg-sky-50/75 p-2.5">
+          <div className="space-y-2 border border-[#9eb3c8] bg-white p-2">
             <div>
-              <span className="mb-1 block text-[11px] font-semibold text-[#0e396e]">
+              <span className="mb-1 block text-[10.5px] font-semibold text-slate-800">
                 Gradient Palette Target
               </span>
               <Select
@@ -293,7 +327,7 @@ export function SortControlsPanel({
                   <SelectItem value="daylight-to-midnight">
                     Daylight → Midnight
                   </SelectItem>
-                  <SelectItem value="aurora-glass">Aero Aurora Glass</SelectItem>
+                  <SelectItem value="aurora-glass">Aero Aurora</SelectItem>
                   <SelectItem value="custom-two-tone">Custom Two-Tone</SelectItem>
                 </SelectContent>
               </Select>
@@ -301,7 +335,7 @@ export function SortControlsPanel({
 
             {config.gradientPreset === 'custom-two-tone' && (
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center justify-between rounded border border-sky-900/20 bg-white px-2 py-1 text-[10.5px]">
+                <label className="flex items-center justify-between border border-[#9eb3c8] bg-[#f6f9fc] px-2 py-1 text-[10.5px]">
                   <span>Start</span>
                   <input
                     type="color"
@@ -309,10 +343,10 @@ export function SortControlsPanel({
                     onChange={(e) =>
                       onUpdateConfig({ gradientStartHex: e.target.value })
                     }
-                    className="h-5 w-7 cursor-pointer border-0 bg-transparent p-0"
+                    className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
                   />
                 </label>
-                <label className="flex items-center justify-between rounded border border-sky-900/20 bg-white px-2 py-1 text-[10.5px]">
+                <label className="flex items-center justify-between border border-[#9eb3c8] bg-[#f6f9fc] px-2 py-1 text-[10.5px]">
                   <span>End</span>
                   <input
                     type="color"
@@ -320,7 +354,7 @@ export function SortControlsPanel({
                     onChange={(e) =>
                       onUpdateConfig({ gradientEndHex: e.target.value })
                     }
-                    className="h-5 w-7 cursor-pointer border-0 bg-transparent p-0"
+                    className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
                   />
                 </label>
               </div>
@@ -345,9 +379,9 @@ export function SortControlsPanel({
         )}
 
         {config.sortMode === 'center-outward' && (
-          <div className="space-y-2 rounded-[5px] border border-sky-700/20 bg-sky-50/75 p-2.5">
+          <div className="space-y-2 border border-[#9eb3c8] bg-white p-2">
             <div>
-              <span className="mb-1 block text-[11px] font-semibold text-[#0e396e]">
+              <span className="mb-1 block text-[10.5px] font-semibold text-slate-800">
                 Radial Flow
               </span>
               <Select
@@ -377,7 +411,7 @@ export function SortControlsPanel({
             </div>
 
             {config.centerMode === 'anchor-color' && (
-              <label className="flex items-center justify-between rounded border border-sky-900/20 bg-white px-2 py-1 text-[11px]">
+              <label className="flex items-center justify-between border border-[#9eb3c8] bg-[#f6f9fc] px-2 py-1 text-[11px]">
                 <span>Center Anchor Color</span>
                 <input
                   type="color"
@@ -385,7 +419,7 @@ export function SortControlsPanel({
                   onChange={(e) =>
                     onUpdateConfig({ centerAnchorHex: e.target.value })
                   }
-                  className="h-5 w-8 cursor-pointer border-0 bg-transparent p-0"
+                  className="h-4 w-7 cursor-pointer border-0 bg-transparent p-0"
                 />
               </label>
             )}
@@ -393,10 +427,9 @@ export function SortControlsPanel({
         )}
 
         {config.sortMode === 'custom' && (
-          <div className="space-y-2 rounded-[5px] border border-sky-700/20 bg-sky-50/75 p-2.5">
+          <div className="space-y-1.5 border border-[#9eb3c8] bg-white p-2">
             <p className="text-[10.5px] text-slate-700">
-              Drag any album cover on the canvas and drop it onto another tile to
-              swap positions.
+              Drag any album cover onto another tile to swap positions.
             </p>
             <Button
               variant="aero"
@@ -411,8 +444,21 @@ export function SortControlsPanel({
           </div>
         )}
 
-        {/* VISUAL STYLING */}
-        <div className="space-y-2.5 border-t border-sky-900/15 pt-3">
+        {/* VISUAL STYLING & CORNERS */}
+        <div className="space-y-2 border-t border-[#c3d0de] pt-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-slate-800">
+              Rounded UI & Cover Corners
+            </span>
+            <Switch
+              checked={!sharpCorners}
+              onCheckedChange={(rounded) => {
+                onToggleSharpCorners(!rounded);
+                onUpdateConfig({ cornerRadiusPx: rounded ? 6 : 0 });
+              }}
+            />
+          </div>
+
           <div className="space-y-1">
             <div className="flex justify-between text-[11px] text-slate-700">
               <span>Tile Spacing</span>
@@ -429,7 +475,7 @@ export function SortControlsPanel({
 
           <div className="space-y-1">
             <div className="flex justify-between text-[11px] text-slate-700">
-              <span>Corner Radius</span>
+              <span>Tile Corner Radius</span>
               <span className="font-semibold">{config.cornerRadiusPx}px</span>
             </div>
             <Slider
@@ -441,21 +487,19 @@ export function SortControlsPanel({
             />
           </div>
 
-          <div className="flex items-center justify-between pt-0.5">
-            <span className="text-[11px] font-medium text-slate-700">
-              Canvas Backdrop
-            </span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-slate-800">Canvas Backdrop</span>
             <input
               type="color"
               value={config.backgroundHex}
               onChange={(e) => onUpdateConfig({ backgroundHex: e.target.value })}
-              className="h-6 w-9 cursor-pointer rounded border border-slate-400 bg-transparent p-0"
+              className="h-5 w-8 cursor-pointer border border-slate-500 bg-transparent p-0"
             />
           </div>
 
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-slate-700">
-              Include Aero Glass Frame in Export
+            <span className="text-[11px] text-slate-800">
+              Include Frame in Export
             </span>
             <Switch
               checked={config.showAeroFrame}

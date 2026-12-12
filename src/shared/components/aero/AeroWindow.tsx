@@ -1,86 +1,230 @@
 'use client';
 
 import * as React from 'react';
-import { Minus, Square, X } from 'lucide-react';
+import { Copy, Minus, Square, X } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+
+export interface DesktopWindowRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 interface AeroWindowProps {
   title: string;
   icon?: React.ReactNode;
-  badge?: React.ReactNode;
   headerActions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   bodyClassName?: string;
-  collapsed?: boolean;
-  onToggleCollapse?: () => void;
-  onClose?: () => void;
+
+  // Desktop window management props
+  desktopMode?: boolean;
+  rect?: DesktopWindowRect;
+  minWidth?: number;
+  minHeight?: number;
+  zIndex?: number;
+  isActive?: boolean;
+  isMinimized?: boolean;
+  isMaximized?: boolean;
+  onFocus?: () => void;
+  onMove?: (x: number, y: number) => void;
+  onResize?: (width: number, height: number) => void;
+  onMinimize?: () => void;
+  onToggleMaximize?: () => void;
 }
 
 export function AeroWindow({
   title,
   icon,
-  badge,
   headerActions,
   children,
   className,
   bodyClassName,
-  collapsed = false,
-  onToggleCollapse,
-  onClose,
+  desktopMode = false,
+  rect,
+  minWidth = 280,
+  minHeight = 200,
+  zIndex = 10,
+  isActive = true,
+  isMinimized = false,
+  isMaximized = false,
+  onFocus,
+  onMove,
+  onResize,
+  onMinimize,
+  onToggleMaximize,
 }: AeroWindowProps) {
+  const dragState = React.useRef<{
+    mode: 'move' | 'resize-br' | 'resize-r' | 'resize-b';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!desktopMode) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const ds = dragState.current;
+      if (!ds) return;
+      const dx = e.clientX - ds.startX;
+      const dy = e.clientY - ds.startY;
+
+      if (ds.mode === 'move') {
+        const maxX = Math.max(0, window.innerWidth - 120);
+        const maxY = Math.max(0, window.innerHeight - 84);
+        const nx = Math.max(-ds.origW + 140, Math.min(maxX, ds.origX + dx));
+        const ny = Math.max(0, Math.min(maxY, ds.origY + dy));
+        onMove?.(nx, ny);
+      } else if (ds.mode === 'resize-br') {
+        const nw = Math.max(minWidth, Math.min(window.innerWidth - ds.origX, ds.origW + dx));
+        const nh = Math.max(
+          minHeight,
+          Math.min(window.innerHeight - 46 - ds.origY, ds.origH + dy)
+        );
+        onResize?.(nw, nh);
+      } else if (ds.mode === 'resize-r') {
+        const nw = Math.max(minWidth, Math.min(window.innerWidth - ds.origX, ds.origW + dx));
+        onResize?.(nw, ds.origH);
+      } else if (ds.mode === 'resize-b') {
+        const nh = Math.max(
+          minHeight,
+          Math.min(window.innerHeight - 46 - ds.origY, ds.origH + dy)
+        );
+        onResize?.(ds.origW, nh);
+      }
+    };
+
+    const handlePointerUp = () => {
+      dragState.current = null;
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [desktopMode, minWidth, minHeight, onMove, onResize]);
+
+  if (isMinimized) {
+    return null;
+  }
+
+  const startDrag = (
+    e: React.PointerEvent,
+    mode: 'move' | 'resize-br' | 'resize-r' | 'resize-b'
+  ) => {
+    if (!desktopMode || isMaximized || !rect) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.preventDefault();
+    onFocus?.();
+    dragState.current = {
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.x,
+      origY: rect.y,
+      origW: rect.width,
+      origH: rect.height,
+    };
+  };
+
+  const style: React.CSSProperties | undefined = desktopMode
+    ? isMaximized
+      ? {
+          position: 'fixed',
+          left: 4,
+          top: 4,
+          width: 'calc(100vw - 8px)',
+          height: 'calc(100vh - 50px)',
+          zIndex,
+        }
+      : rect
+        ? {
+            position: 'fixed',
+            left: rect.x,
+            top: rect.y,
+            width: rect.width,
+            height: rect.height,
+            zIndex,
+          }
+        : undefined
+    : undefined;
+
   return (
     <section
+      onPointerDown={() => onFocus?.()}
+      style={style}
       className={cn(
-        'aero-window flex flex-col rounded-[10px] p-1.5 transition-all duration-200',
+        'aero-window flex flex-col p-[5px] transition-shadow duration-150',
+        !isActive && desktopMode && 'aero-window-inactive',
         className
       )}
     >
-      {/* Windows 7 / Vista Glass Titlebar */}
-      <header className="aero-titlebar-sheen flex items-center justify-between gap-2 rounded-t-[7px] px-2.5 py-1.5 select-none">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Classic Aero Glass Titlebar (Draggable on Desktop) */}
+      <header
+        onPointerDown={(e) => startDrag(e, 'move')}
+        onDoubleClick={() => onToggleMaximize?.()}
+        className={cn(
+          'aero-titlebar-sheen flex items-center justify-between gap-2 px-1.5 py-1 select-none',
+          desktopMode && !isMaximized ? 'cursor-move' : 'cursor-default'
+        )}
+      >
+        <div className="flex min-w-0 items-center gap-1.5">
           {icon && (
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border border-white/75 bg-gradient-to-b from-white/85 to-sky-100/80 text-[#1256a6] shadow-sm">
+            <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center border border-white/75 bg-white/75 text-[#174f96]">
               {icon}
             </span>
           )}
-          <h2 className="aero-title-halo truncate text-[12.5px] font-semibold tracking-[-0.01em] text-[#092142]">
+          <h2 className="aero-title-halo truncate text-[12px] font-semibold tracking-[-0.01em] text-[#0b1f3d]">
             {title}
           </h2>
-          {badge}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           {headerActions}
-          {/* Authentic Aero Window Caption Buttons */}
-          <div className="flex items-center overflow-hidden rounded-[4px] border border-slate-900/35 shadow-[0_1px_0_rgba(255,255,255,0.65)]">
+          {/* Authentic Windows 7 Caption Button Cluster */}
+          <div className="flex items-center overflow-hidden rounded-[var(--ui-radius)] border border-slate-900/50 shadow-[0_1px_0_rgba(255,255,255,0.6)]">
             <button
               type="button"
-              onClick={onToggleCollapse}
-              title={collapsed ? 'Restore panel' : 'Minimize panel'}
-              className="flex h-[20px] w-[26px] items-center justify-center border-r border-slate-900/25 bg-gradient-to-b from-white/70 via-white/30 to-sky-200/35 text-[#0b274d] hover:from-white/95 hover:to-sky-200/75 cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMinimize?.();
+              }}
+              title="Minimize to taskbar"
+              className="flex h-[19px] w-[26px] items-center justify-center border-r border-slate-900/30 bg-gradient-to-b from-white/75 via-white/35 to-sky-200/40 text-[#0b274d] hover:from-white hover:to-sky-200/80 cursor-pointer"
             >
               <Minus className="h-3 w-3" />
             </button>
             <button
               type="button"
-              onClick={onToggleCollapse}
-              title="Toggle size"
-              className="flex h-[20px] w-[26px] items-center justify-center border-r border-slate-900/25 bg-gradient-to-b from-white/70 via-white/30 to-sky-200/35 text-[#0b274d] hover:from-white/95 hover:to-sky-200/75 cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleMaximize?.();
+              }}
+              title={isMaximized ? 'Restore down' : 'Maximize'}
+              className="flex h-[19px] w-[26px] items-center justify-center border-r border-slate-900/30 bg-gradient-to-b from-white/75 via-white/35 to-sky-200/40 text-[#0b274d] hover:from-white hover:to-sky-200/80 cursor-pointer"
             >
-              <Square className="h-2.5 w-2.5" />
+              {isMaximized ? (
+                <Copy className="h-2.5 w-2.5" />
+              ) : (
+                <Square className="h-2.5 w-2.5" />
+              )}
             </button>
             <button
               type="button"
-              onClick={onClose}
-              disabled={!onClose}
-              title={onClose ? 'Close' : 'Window pinned'}
-              className={cn(
-                'flex h-[20px] w-[34px] items-center justify-center bg-gradient-to-b from-[#f7948e] via-[#db433b] to-[#b8201a] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]',
-                onClose
-                  ? 'hover:brightness-110 hover:shadow-[0_0_8px_rgba(235,55,45,0.8)] cursor-pointer'
-                  : 'opacity-70 cursor-default'
-              )}
+              onClick={(e) => {
+                e.stopPropagation();
+                onMinimize?.();
+              }}
+              title="Minimize window"
+              className="flex h-[19px] w-[36px] items-center justify-center bg-gradient-to-b from-[#f7948e] via-[#db433b] to-[#b8201a] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] hover:brightness-110 hover:shadow-[0_0_8px_rgba(235,55,45,0.85)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -88,16 +232,43 @@ export function AeroWindow({
         </div>
       </header>
 
-      {/* Inner Crisp Client Frame */}
-      {!collapsed && (
-        <div
-          className={cn(
-            'aero-panel-inner flex-1 rounded-[6px] p-3',
-            bodyClassName
-          )}
-        >
-          {children}
-        </div>
+      {/* Classic Solid/Crisp Client Area */}
+      <div
+        className={cn(
+          'aero-panel-inner min-h-0 flex-1 overflow-auto p-2.5',
+          bodyClassName
+        )}
+      >
+        {children}
+      </div>
+
+      {/* Desktop Resize Handles */}
+      {desktopMode && !isMaximized && (
+        <>
+          <div
+            onPointerDown={(e) => startDrag(e, 'resize-r')}
+            className="absolute inset-y-2 right-0 w-1.5 cursor-ew-resize"
+            title="Resize width"
+          />
+          <div
+            onPointerDown={(e) => startDrag(e, 'resize-b')}
+            className="absolute inset-x-2 bottom-0 h-1.5 cursor-ns-resize"
+            title="Resize height"
+          />
+          <div
+            onPointerDown={(e) => startDrag(e, 'resize-br')}
+            title="Drag to resize window"
+            className="absolute right-0.5 bottom-0.5 flex h-3.5 w-3.5 cursor-nwse-resize items-end justify-end p-0.5 opacity-70 hover:opacity-100"
+          >
+            <svg width="9" height="9" viewBox="0 0 9 9" className="text-slate-700">
+              <path
+                d="M8 1L1 8M8 4.5L4.5 8M8 8L8 8"
+                stroke="currentColor"
+                strokeWidth="1.2"
+              />
+            </svg>
+          </div>
+        </>
       )}
     </section>
   );

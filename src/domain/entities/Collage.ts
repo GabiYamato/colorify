@@ -57,7 +57,7 @@ export const DEFAULT_COLLAGE_CONFIG: CollageConfig = {
   centerMode: 'bright-to-dark',
   centerAnchorHex: '#3b9dff',
   gapPx: 4,
-  cornerRadiusPx: 6,
+  cornerRadiusPx: 0,
   backgroundHex: '#0b1829',
   showAeroFrame: true,
 };

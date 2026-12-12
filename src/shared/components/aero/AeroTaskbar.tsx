@@ -1,114 +1,136 @@
 'use client';
 
 import * as React from 'react';
-import { Disc3, Grid2x2, Palette, Sparkles } from 'lucide-react';
+import { LayoutGrid, Monitor } from 'lucide-react';
 import type { AeroThemeId } from './AeroWallpaper';
 import { cn } from '@/shared/lib/cn';
 
+export interface TaskbarWindowItem {
+  id: string;
+  title: string;
+  icon: React.ReactNode;
+  isMinimized: boolean;
+  isActive: boolean;
+}
+
 interface AeroTaskbarProps {
+  windows: TaskbarWindowItem[];
+  onClickWindow: (id: string) => void;
+  onTileWindows: () => void;
   trackCount: number;
   gridCols: number;
   gridRows: number;
-  spectrumHexes: string[];
   theme: AeroThemeId;
   onChangeTheme: (theme: AeroThemeId) => void;
-  onOpenPaletteDrawer: () => void;
+  sharpCorners: boolean;
+  onToggleCorners: () => void;
   activeSortLabel: string;
 }
 
-const THEMES: Array<{ id: AeroThemeId; label: string; dot: string }> = [
-  { id: 'harmony', label: 'Win7 Harmony', dot: '#2892eb' },
-  { id: 'aurora', label: 'Vista Aurora', dot: '#2ad6c3' },
-  { id: 'emerald', label: 'Frutiger Leaf', dot: '#57d96c' },
-  { id: 'midnight', label: 'Midnight Glass', dot: '#1c407a' },
+const THEMES: Array<{ id: AeroThemeId; label: string; color: string }> = [
+  { id: 'harmony', label: 'Win7 Harmony', color: '#2892eb' },
+  { id: 'aurora', label: 'Vista Aurora', color: '#2ad6c3' },
+  { id: 'emerald', label: 'Frutiger Leaf', color: '#57d96c' },
+  { id: 'midnight', label: 'Midnight Glass', color: '#1c407a' },
 ];
 
 export function AeroTaskbar({
+  windows,
+  onClickWindow,
+  onTileWindows,
   trackCount,
   gridCols,
   gridRows,
-  spectrumHexes,
   theme,
   onChangeTheme,
-  onOpenPaletteDrawer,
+  sharpCorners,
+  onToggleCorners,
   activeSortLabel,
 }: AeroTaskbarProps) {
   return (
-    <footer className="aero-taskbar fixed inset-x-0 bottom-0 z-40 flex h-11 items-center justify-between gap-3 px-3 text-white select-none">
-      {/* Left: Classic Win7 Start Orb + Active Task Pills */}
-      <div className="flex items-center gap-2.5">
-        <div
-          title="Colorify — Windows Aero Edition"
-          className="group relative flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-gradient-to-b from-[#7cd4ff] via-[#1c7ee6] to-[#0a3c82] shadow-[0_0_14px_rgba(74,186,255,0.75),inset_0_2px_4px_rgba(255,255,255,0.85)]"
+    <footer className="aero-taskbar fixed inset-x-0 bottom-0 z-[200] flex h-10 items-center justify-between gap-2 px-2 text-white select-none">
+      {/* Left: Classic Start / Arrange + Window Taskbar Buttons */}
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onTileWindows}
+          title="Auto-arrange all windows cleanly on desktop"
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-[var(--ui-radius)] border border-white/60 bg-gradient-to-b from-[#7ccbff] via-[#2684e8] to-[#0f4894] px-2.5 text-[11px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] hover:brightness-110 active:brightness-95 cursor-pointer"
         >
-          <Disc3 className="h-5 w-5 text-white drop-shadow" />
-          <span className="pointer-events-none absolute inset-x-1 top-0.5 h-3.5 rounded-full bg-gradient-to-b from-white/75 to-transparent" />
-        </div>
+          <LayoutGrid className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Arrange</span>
+        </button>
 
-        <div className="hidden sm:flex items-center gap-1.5">
-          <div className="flex items-center gap-1.5 rounded-[4px] border border-white/45 bg-white/20 px-2.5 py-1 text-[11px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]">
-            <Grid2x2 className="h-3.5 w-3.5 text-cyan-200" />
-            <span>
-              {gridCols}×{gridRows} Collage
-            </span>
-          </div>
+        <div className="h-5 w-px bg-white/30 mx-0.5 shrink-0" />
 
-          <button
-            type="button"
-            onClick={onOpenPaletteDrawer}
-            className="flex items-center gap-1.5 rounded-[4px] border border-white/35 bg-white/12 px-2.5 py-1 text-[11px] font-medium hover:bg-white/25 transition-colors cursor-pointer"
-          >
-            <Palette className="h-3.5 w-3.5 text-emerald-200" />
-            <span>Tracks & Swatches ({trackCount})</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Center: Live Extracted Spectrum Bar */}
-      <div className="hidden md:flex flex-1 max-w-md items-center gap-2">
-        <span className="text-[10px] uppercase tracking-wider text-sky-100/85">
-          Spectrum
-        </span>
-        <div className="flex h-3.5 flex-1 overflow-hidden rounded-full border border-white/55 bg-slate-900/40 shadow-inner">
-          {spectrumHexes.length > 0 ? (
-            spectrumHexes.map((hex, i) => (
-              <div
-                key={`${hex}-${i}`}
-                className="h-full flex-1 transition-colors duration-300"
-                style={{ backgroundColor: hex }}
-                title={hex}
-              />
-            ))
-          ) : (
-            <div className="h-full w-full bg-gradient-to-r from-sky-400/30 via-teal-300/30 to-blue-500/30" />
-          )}
+        {/* All Open & Minimized Desktop Windows on Taskbar */}
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {windows.map((win) => (
+            <button
+              key={win.id}
+              type="button"
+              onClick={() => onClickWindow(win.id)}
+              className={cn(
+                'flex h-7 min-w-[110px] max-w-[190px] items-center gap-1.5 rounded-[var(--ui-radius)] border px-2 text-left text-[11px] transition-all cursor-pointer',
+                win.isActive && !win.isMinimized
+                  ? 'border-white/80 bg-gradient-to-b from-white/55 via-white/30 to-sky-300/35 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_0_8px_rgba(120,200,255,0.45)]'
+                  : win.isMinimized
+                    ? 'border-white/25 bg-slate-950/30 text-sky-100/75 hover:bg-white/20 hover:text-white'
+                    : 'border-white/40 bg-white/18 text-white/95 hover:bg-white/30'
+              )}
+              title={
+                win.isMinimized
+                  ? `Restore ${win.title}`
+                  : win.isActive
+                    ? `Minimize ${win.title}`
+                    : `Focus ${win.title}`
+              }
+            >
+              <span className="shrink-0 opacity-90">{win.icon}</span>
+              <span className="truncate">{win.title}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Right: Aero Wallpaper Switcher + System Tray */}
-      <div className="flex items-center gap-2.5">
-        <div className="flex items-center gap-1 rounded-full border border-white/35 bg-slate-950/30 px-2 py-1">
-          <Sparkles className="mr-0.5 h-3 w-3 text-cyan-200" />
+      {/* Right: Corners Switch, Wallpaper Squares & Classic System Tray */}
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onToggleCorners}
+          title="Toggle Sharp Square vs Rounded UI Corners"
+          className="hidden md:flex h-6 items-center gap-1 rounded-[var(--ui-radius)] border border-white/40 bg-white/15 px-2 text-[10.5px] font-medium text-white hover:bg-white/25 cursor-pointer"
+        >
+          <Monitor className="h-3 w-3" />
+          <span>{sharpCorners ? 'Corners: Square' : 'Corners: Soft'}</span>
+        </button>
+
+        {/* Square Aero Wallpaper Swatches */}
+        <div className="flex items-center gap-1 border border-white/35 bg-slate-950/35 px-1.5 py-1 rounded-[var(--ui-radius)]">
           {THEMES.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => onChangeTheme(t.id)}
-              title={`Aero Wallpaper: ${t.label}`}
+              title={`Wallpaper: ${t.label}`}
               className={cn(
-                'h-3.5 w-3.5 rounded-full border transition-transform cursor-pointer',
+                'h-3 w-3 border transition-transform cursor-pointer',
                 theme === t.id
-                  ? 'scale-125 border-white shadow-[0_0_8px_rgba(255,255,255,0.9)]'
-                  : 'border-white/40 opacity-75 hover:opacity-100'
+                  ? 'scale-115 border-white shadow-[0_0_5px_rgba(255,255,255,0.9)]'
+                  : 'border-white/45 opacity-75 hover:opacity-100'
               )}
-              style={{ backgroundColor: t.dot }}
+              style={{ backgroundColor: t.color }}
             />
           ))}
         </div>
 
-        <div className="hidden lg:flex flex-col items-end leading-tight text-[10.5px] text-sky-50/90 border-l border-white/25 pl-2.5">
-          <span className="font-semibold">{activeSortLabel}</span>
-          <span className="text-sky-200/80">{trackCount} songs loaded</span>
+        {/* Classic System Tray Readout */}
+        <div className="hidden lg:flex items-center gap-2 border-l border-white/25 pl-2.5 text-[10.5px] text-sky-50">
+          <span>{activeSortLabel}</span>
+          <span className="opacity-50">|</span>
+          <span className="font-semibold tabular-nums">
+            {gridCols}×{gridRows} ({trackCount})
+          </span>
         </div>
       </div>
     </footer>

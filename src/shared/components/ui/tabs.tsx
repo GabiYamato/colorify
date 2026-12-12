@@ -13,7 +13,7 @@ export const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex w-full items-center gap-1 rounded-[6px] border border-sky-900/20 bg-white/45 p-1 shadow-[inset_0_1px_2px_rgba(10,35,70,0.08)] backdrop-blur-sm',
+      'inline-flex w-full items-end border-b border-[#898c95] bg-transparent px-0.5 gap-0.5',
       className
     )}
     {...props}
@@ -28,11 +28,9 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex flex-1 items-center justify-center gap-1.5 rounded-[4px] px-2.5 py-1 text-[11px] font-medium text-slate-700 cursor-pointer transition-all',
-      'hover:bg-white/60 hover:text-slate-950',
-      'data-[state=active]:bg-gradient-to-b data-[state=active]:from-white data-[state=active]:via-[#e9f4ff] data-[state=active]:to-[#cce4fa]',
-      'data-[state=active]:text-[#0b2a52] data-[state=active]:border data-[state=active]:border-[#5993cc]',
-      'data-[state=active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_3px_rgba(12,48,96,0.18)]',
+      'inline-flex flex-1 items-center justify-center gap-1.5 rounded-t-[var(--ui-radius)] border border-b-0 border-[#9ca7b8] bg-gradient-to-b from-[#f3f6fa] to-[#dce4ef] px-2.5 py-1 text-[11px] font-medium text-slate-700 cursor-pointer transition-colors',
+      'hover:from-[#f8fbff] hover:to-[#e4effc] hover:text-slate-950',
+      'data-[state=active]:relative data-[state=active]:top-[1px] data-[state=active]:border-[#7f9db9] data-[state=active]:bg-gradient-to-b data-[state=active]:from-white data-[state=active]:to-[#f0f4f9] data-[state=active]:pb-1.5 data-[state=active]:font-semibold data-[state=active]:text-[#0b2a52]',
       className
     )}
     {...props}
@@ -46,7 +44,7 @@ export const TabsContent = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.Content
     ref={ref}
-    className={cn('mt-2.5 focus-visible:outline-none', className)}
+    className={cn('border border-t-0 border-[#898c95] bg-white/85 p-2.5 focus-visible:outline-none', className)}
     {...props}
   />
 ));
