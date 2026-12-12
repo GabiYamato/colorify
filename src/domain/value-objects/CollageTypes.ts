@@ -7,7 +7,15 @@ export type SortMode =
 
 export type GridShape = 'square' | 'rectangle';
 
-export type RectangleAspect = '16:9' | '4:3' | '3:2' | '2:3' | '9:16' | 'custom-cols';
+export type RectangleAspect =
+  | '16:9'
+  | '16:10'
+  | '4:3'
+  | '3:2'
+  | '21:9'
+  | '2:3'
+  | '9:16'
+  | 'custom-cols';
 
 export type ColorProperty = 'hue' | 'luminance' | 'saturation' | 'warmth';
 
@@ -16,7 +24,8 @@ export type GradientPreset =
   | 'rainbow-matrix'
   | 'daylight-to-midnight'
   | 'aurora-glass'
-  | 'custom-two-tone';
+  | 'sakura-dusk'
+  | 'custom-multi';
 
 export type CenterMode =
   | 'bright-to-dark'

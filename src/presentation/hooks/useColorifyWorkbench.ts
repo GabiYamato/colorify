@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ExportOptions } from '@/application/ports/ICollageExporter';
 import type { SearchTrackHit } from '@/application/ports/IMusicSourceGateway';
 import { AnalyzeTrackColorsUseCase } from '@/application/use-cases/AnalyzeTrackColorsUseCase';
@@ -36,6 +36,11 @@ export function useColorifyWorkbench() {
 
   const [sources, setSources] = useState<MusicSource[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
+  const tracksRef = useRef<Track[]>([]);
+  useEffect(() => {
+    tracksRef.current = tracks;
+  }, [tracks]);
+
   const [config, setConfig] = useState<CollageConfig>(DEFAULT_COLLAGE_CONFIG);
   const [customOrderIds, setCustomOrderIds] = useState<string[]>([]);
   const [deduplicate, setDeduplicate] = useState(true);
@@ -53,22 +58,27 @@ export function useColorifyWorkbench() {
   const [isExporting, setIsExporting] = useState(false);
   const [aeroTheme, setAeroTheme] = useState<AeroThemeId>('bubbles');
 
-  const analyzeAndCommitTracks = useCallback(
-    async (nextTracks: Track[]) => {
-      setTracks(nextTracks);
-      const unanalyzed = nextTracks.filter((t) => !t.colorProfile).length;
-      if (unanalyzed === 0) return;
+  const analyzePendingTracks = useCallback(
+    async (tracksToAnalyze: Track[]) => {
+      const pending = tracksToAnalyze.filter((t) => !t.colorProfile);
+      if (pending.length === 0) return;
 
-      setAnalysisProgress({ completed: 0, total: unanalyzed });
+      setAnalysisProgress({ completed: 0, total: pending.length });
       try {
         const analyzed = await services.analyzer.execute(
-          nextTracks,
+          pending,
           ({ completed, total }) => {
             setAnalysisProgress({ completed, total });
           },
           6
         );
-        setTracks(analyzed);
+        const byId = new Map(analyzed.map((t) => [t.id, t]));
+        setTracks((prev) =>
+          prev.map((t) => {
+            const updated = byId.get(t.id);
+            return updated?.colorProfile ? updated : t;
+          })
+        );
       } finally {
         setAnalysisProgress(null);
       }
@@ -93,8 +103,9 @@ export function useColorifyWorkbench() {
       setStatusMessage(null);
 
       try {
-        let workingTracks = [...tracks];
+        let workingTracks = [...tracksRef.current];
         const addedSources: MusicSource[] = [];
+        const newlyAddedTracks: Track[] = [];
         let totalAdded = 0;
         let totalSkipped = 0;
 
@@ -105,19 +116,24 @@ export function useColorifyWorkbench() {
             batch,
             deduplicate
           );
+          const prevLen = workingTracks.length;
           workingTracks = merged.tracks;
+          newlyAddedTracks.push(...workingTracks.slice(prevLen));
           addedSources.push(merged.source);
           totalAdded += merged.addedCount;
           totalSkipped += merged.skippedDuplicateCount;
         }
 
         setSources((prev) => [...prev, ...addedSources]);
+        setTracks(workingTracks);
         setStatusMessage(
           `Imported ${totalAdded} song${totalAdded === 1 ? '' : 's'}${
-            totalSkipped > 0 ? ` (${totalSkipped} duplicate${totalSkipped === 1 ? '' : 's'} skipped)` : ''
+            totalSkipped > 0
+              ? ` (${totalSkipped} duplicate${totalSkipped === 1 ? '' : 's'} skipped)`
+              : ''
           }.`
         );
-        await analyzeAndCommitTracks(workingTracks);
+        await analyzePendingTracks(newlyAddedTracks);
       } catch (err) {
         setImportError(
           err instanceof Error ? err.message : 'Failed to import YouTube Music link.'
@@ -126,7 +142,7 @@ export function useColorifyWorkbench() {
         setIsImporting(false);
       }
     },
-    [tracks, deduplicate, services, analyzeAndCommitTracks]
+    [deduplicate, services, analyzePendingTracks]
   );
 
   const importLikedSongsDump = useCallback(
@@ -140,16 +156,19 @@ export function useColorifyWorkbench() {
           rawText,
           label || 'Liked Songs'
         );
+        const current = tracksRef.current;
         const merged = services.importer.mergeIntoCollection(
-          tracks,
+          current,
           batch,
           deduplicate
         );
+        const newlyAdded = merged.tracks.slice(current.length);
         setSources((prev) => [...prev, merged.source]);
+        setTracks(merged.tracks);
         setStatusMessage(
           `Resolved ${merged.addedCount} liked song${merged.addedCount === 1 ? '' : 's'}.`
         );
-        await analyzeAndCommitTracks(merged.tracks);
+        await analyzePendingTracks(newlyAdded);
       } catch (err) {
         setImportError(
           err instanceof Error ? err.message : 'Failed to import Liked Songs.'
@@ -158,7 +177,7 @@ export function useColorifyWorkbench() {
         setIsImporting(false);
       }
     },
-    [tracks, deduplicate, services, analyzeAndCommitTracks]
+    [deduplicate, services, analyzePendingTracks]
   );
 
   const searchTracks = useCallback(
@@ -183,7 +202,7 @@ export function useColorifyWorkbench() {
   );
 
   const addSearchHit = useCallback(
-    async (hit: SearchTrackHit) => {
+    async (hit: SearchTrackHit): Promise<boolean> => {
       const sourceId = `search_${hit.videoId}_${Date.now()}`;
       const track: Track = {
         id: `${sourceId}::${hit.videoId}`,
@@ -199,8 +218,9 @@ export function useColorifyWorkbench() {
         included: true,
       };
 
+      const current = tracksRef.current;
       const merged = services.importer.mergeIntoCollection(
-        tracks,
+        current,
         {
           source: {
             id: sourceId,
@@ -217,8 +237,11 @@ export function useColorifyWorkbench() {
 
       if (merged.addedCount === 0) {
         setStatusMessage(`"${hit.title}" is already in your collage.`);
-        return;
+        return false;
       }
+
+      tracksRef.current = merged.tracks;
+      setTracks(merged.tracks);
 
       setSources((prev) => {
         const existingSearch = prev.find((s) => s.type === 'search');
@@ -241,14 +264,17 @@ export function useColorifyWorkbench() {
         ];
       });
       setStatusMessage(`Added "${hit.title}" by ${hit.artist}.`);
-      await analyzeAndCommitTracks(merged.tracks);
+      await analyzePendingTracks([track]);
+      return true;
     },
-    [tracks, deduplicate, services, analyzeAndCommitTracks]
+    [deduplicate, services, analyzePendingTracks]
   );
 
   const removeSource = useCallback((sourceId: string) => {
     setSources((prev) => prev.filter((s) => s.id !== sourceId));
-    setTracks((prev) => prev.filter((t) => t.sourceId !== sourceId && !t.id.startsWith(sourceId)));
+    setTracks((prev) =>
+      prev.filter((t) => t.sourceId !== sourceId && !t.id.startsWith(sourceId))
+    );
   }, []);
 
   const clearAllTracks = useCallback(() => {
@@ -277,7 +303,6 @@ export function useColorifyWorkbench() {
   const updateConfig = useCallback(
     (patch: Partial<CollageConfig>) => {
       if (patch.sortMode === 'custom' && config.sortMode !== 'custom') {
-        // Seed custom order from current grid layout so the user starts from their visible arrangement
         const currentIds = grid.cells
           .map((c) => c.track?.id)
           .filter((id): id is string => Boolean(id));

@@ -26,14 +26,6 @@ interface WindowState {
   isMaximized: boolean;
 }
 
-const SORT_LABELS: Record<string, string> = {
-  'top-to-bottom': 'Top → Bottom',
-  'bottom-to-top': 'Bottom → Top',
-  gradient: '2D Gradient',
-  'center-outward': 'Center → Outward',
-  custom: 'Custom Drag',
-};
-
 function computeTiledWindows(
   vw: number,
   vh: number,
@@ -129,6 +121,22 @@ export function ColorifyWorkbench() {
       },
     }));
     setActiveId(id);
+  }, []);
+
+  const ensureStudioVisible = React.useCallback(() => {
+    setWindows((prev) => {
+      if (prev.studio.isOpen && !prev.studio.isMinimized) return prev;
+      topZRef.current += 1;
+      return {
+        ...prev,
+        studio: {
+          ...prev.studio,
+          isOpen: true,
+          isMinimized: false,
+          zIndex: topZRef.current,
+        },
+      };
+    });
   }, []);
 
   const openPlaylistMaker = React.useCallback(() => {
@@ -235,7 +243,7 @@ export function ColorifyWorkbench() {
   const taskbarWindows: TaskbarWindowItem[] = [
     {
       id: 'sources',
-      title: 'YouTube Music Sources',
+      title: 'Sources',
       iconSrc: '/icons/music.svg',
       isOpen: windows.sources.isOpen,
       isMinimized: windows.sources.isMinimized,
@@ -243,7 +251,7 @@ export function ColorifyWorkbench() {
     },
     {
       id: 'controls',
-      title: 'Grid & Color Sorting',
+      title: 'Grid & Sort',
       iconSrc: '/icons/graphics.svg',
       isOpen: windows.controls.isOpen,
       isMinimized: windows.controls.isMinimized,
@@ -251,7 +259,7 @@ export function ColorifyWorkbench() {
     },
     {
       id: 'studio',
-      title: 'Collage Studio',
+      title: 'Studio',
       iconSrc: '/icons/collage.svg',
       isOpen: windows.studio.isOpen,
       isMinimized: windows.studio.isMinimized,
@@ -259,7 +267,7 @@ export function ColorifyWorkbench() {
     },
     {
       id: 'tracks',
-      title: `Track Inspector (${wb.tracks.length})`,
+      title: `Tracks (${wb.tracks.length})`,
       iconSrc: '/icons/tracks.svg',
       isOpen: windows.tracks.isOpen,
       isMinimized: windows.tracks.isMinimized,
@@ -293,7 +301,7 @@ export function ColorifyWorkbench() {
               : 'flex flex-col gap-3 p-2.5 pb-14'
           }
         >
-          {/* Classic Windows Aero Desktop Shortcut Icons (Public Domain Tango Icons) */}
+          {/* Classic Windows Aero Desktop Shortcut Icons */}
           <div
             className={
               desktopMode
@@ -359,10 +367,19 @@ export function ColorifyWorkbench() {
               analysisProgress={wb.analysisProgress}
               searchResults={wb.searchResults}
               isSearching={wb.isSearching}
-              onImportUrls={wb.importFromUrls}
-              onImportLikedSongs={wb.importLikedSongsDump}
+              onImportUrls={async (raw) => {
+                ensureStudioVisible();
+                await wb.importFromUrls(raw);
+              }}
+              onImportLikedSongs={async (raw, label) => {
+                ensureStudioVisible();
+                await wb.importLikedSongsDump(raw, label);
+              }}
               onSearchSongs={wb.searchTracks}
-              onAddSearchHit={wb.addSearchHit}
+              onAddSearchHit={async (hit) => {
+                ensureStudioVisible();
+                return wb.addSearchHit(hit);
+              }}
               onRemoveSource={wb.removeSource}
               onClearAll={wb.clearAllTracks}
               desktopMode={desktopMode}
@@ -407,6 +424,7 @@ export function ColorifyWorkbench() {
               config={wb.config}
               isExporting={wb.isExporting}
               isImporting={wb.isImporting}
+              onUpdateConfig={wb.updateConfig}
               onExport={wb.exportCollage}
               onSwapCells={wb.swapCollageCells}
               onImportExample={wb.importFromUrls}
@@ -451,9 +469,6 @@ export function ColorifyWorkbench() {
           onOpenAllPlaylistMaker={openPlaylistMaker}
           onTileWindows={handleTileWindows}
           onLockScreen={() => setLoggedIn(false)}
-          trackCount={wb.tracks.filter((t) => t.included).length}
-          gridCols={wb.grid.cols}
-          gridRows={wb.grid.rows}
           theme={wb.aeroTheme}
           onChangeTheme={wb.setAeroTheme}
           sharpCorners={sharpCorners}
@@ -462,7 +477,6 @@ export function ColorifyWorkbench() {
             setSharpCorners(nextSharp);
             wb.updateConfig({ cornerRadiusPx: nextSharp ? 0 : 6 });
           }}
-          activeSortLabel={SORT_LABELS[wb.config.sortMode] || wb.config.sortMode}
         />
       </div>
     </TooltipProvider>

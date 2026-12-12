@@ -135,7 +135,7 @@ export class ClientMusicGateway implements IMusicSourceGateway {
     rawText: string,
     sourceName = 'Liked Songs Import'
   ): Promise<ImportedMusicBatch> {
-    const entries = parseLikedSongsText(rawText, 200);
+    const entries = parseLikedSongsText(rawText, 2000);
     if (entries.length === 0) {
       throw new Error('Could not recognize any songs, JSON, CSV, or URLs in the text.');
     }

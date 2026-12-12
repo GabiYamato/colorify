@@ -1,5 +1,6 @@
 import type { ExportOptions, ICollageExporter } from '@/application/ports/ICollageExporter';
 import type { CollageConfig, CollageGrid } from '@/domain/entities/Collage';
+import { resizeYtmThumbnail } from '../youtube-music/ytmUrlParser';
 import { loadSafeCorsImage } from '../color/CanvasColorExtractor';
 
 function drawRoundedRectPath(
@@ -20,24 +21,51 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+export function computeExportTileSize(
+  grid: CollageGrid,
+  config: CollageConfig,
+  targetLongEdgePx: number
+): { tile: number; canvasW: number; canvasH: number } {
+  const maxSpan = Math.max(1, grid.cols, grid.rows);
+  const clampedTarget = Math.max(480, Math.min(12000, targetLongEdgePx));
+  // Estimate padding & gap fraction so resulting long edge lands right near targetLongEdgePx
+  const approxTile = Math.max(48, Math.round(clampedTarget / (maxSpan + 0.45)));
+  const tile = Math.min(1024, approxTile);
+  const scaleFactor = tile / 120;
+  const gap = Math.round(config.gapPx * scaleFactor);
+  const outerPad = config.showAeroFrame ? Math.round(tile * 0.22) : gap;
+  const hasFooter = config.showAeroFrame && config.frameText.trim().length > 0;
+  const footerH = hasFooter ? Math.round(tile * 0.28) : 0;
+
+  const gridW = grid.cols * tile + Math.max(0, grid.cols - 1) * gap;
+  const gridH = grid.rows * tile + Math.max(0, grid.rows - 1) * gap;
+  return {
+    tile,
+    canvasW: gridW + outerPad * 2,
+    canvasH: gridH + outerPad * 2 + footerH,
+  };
+}
+
 export class CanvasCollageExporter implements ICollageExporter {
   async exportToBlob(
     grid: CollageGrid,
     config: CollageConfig,
     options: ExportOptions
   ): Promise<Blob> {
-    const tile = Math.max(64, Math.min(600, options.tileSizePx));
+    const { tile, canvasW, canvasH } = computeExportTileSize(
+      grid,
+      config,
+      options.targetLongEdgePx
+    );
     const scaleFactor = tile / 120;
     const gap = Math.round(config.gapPx * scaleFactor);
     const radius = Math.round(config.cornerRadiusPx * scaleFactor);
     const outerPad = config.showAeroFrame ? Math.round(tile * 0.22) : gap;
+    const trimmedFrameText = config.frameText.trim();
+    const hasFooter = config.showAeroFrame && trimmedFrameText.length > 0;
+    const footerH = hasFooter ? Math.round(tile * 0.28) : 0;
 
-    const gridW = grid.cols * tile + Math.max(0, grid.cols - 1) * gap;
     const gridH = grid.rows * tile + Math.max(0, grid.rows - 1) * gap;
-    const footerH = config.showAeroFrame ? Math.round(tile * 0.28) : 0;
-
-    const canvasW = gridW + outerPad * 2;
-    const canvasH = gridH + outerPad * 2 + footerH;
 
     const canvas = document.createElement('canvas');
     canvas.width = canvasW;
@@ -47,46 +75,48 @@ export class CanvasCollageExporter implements ICollageExporter {
       throw new Error('Could not initialize export canvas.');
     }
 
-    // Background
     ctx.fillStyle = config.backgroundHex || '#0b1829';
     ctx.fillRect(0, 0, canvasW, canvasH);
 
     if (config.showAeroFrame) {
       const grad = ctx.createLinearGradient(0, 0, canvasW, canvasH);
-      grad.addColorStop(0, 'rgba(130, 210, 255, 0.24)');
-      grad.addColorStop(0.5, 'rgba(30, 80, 150, 0.14)');
-      grad.addColorStop(1, 'rgba(90, 230, 210, 0.2)');
+      grad.addColorStop(0, 'rgba(245, 195, 225, 0.16)');
+      grad.addColorStop(0.5, 'rgba(60, 125, 205, 0.14)');
+      grad.addColorStop(1, 'rgba(130, 210, 255, 0.18)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvasW, canvasH);
     }
 
-    // Load all images concurrently in batches
+    const fetchSize = tile > 544 ? 1024 : 544;
     const loadedImages = new Map<string, HTMLImageElement>();
-    const uniqueUrls = Array.from(
-      new Set(
-        grid.cells
-          .map((c) => c.track?.highResCoverUrl || c.track?.coverUrl)
-          .filter((u): u is string => Boolean(u))
-      )
-    );
+    const cellToUrl = new Map<number, string>();
 
+    const uniqueUrls = new Set<string>();
+    for (const cell of grid.cells) {
+      const raw = cell.track?.highResCoverUrl || cell.track?.coverUrl;
+      if (!raw) continue;
+      const sized = resizeYtmThumbnail(raw, fetchSize);
+      cellToUrl.set(cell.index, sized);
+      uniqueUrls.add(sized);
+    }
+
+    const urlList = Array.from(uniqueUrls);
     let cursor = 0;
     const worker = async () => {
-      while (cursor < uniqueUrls.length) {
-        const url = uniqueUrls[cursor++];
+      while (cursor < urlList.length) {
+        const url = urlList[cursor++];
         try {
           const img = await loadSafeCorsImage(url);
           loadedImages.set(url, img);
         } catch {
-          // fallback color cell will be drawn
+          // fallback dominant color fills cell
         }
       }
     };
     await Promise.all(
-      Array.from({ length: Math.min(8, Math.max(1, uniqueUrls.length)) }, () => worker())
+      Array.from({ length: Math.min(8, Math.max(1, urlList.length)) }, () => worker())
     );
 
-    // Draw each cell
     for (const cell of grid.cells) {
       const x = outerPad + cell.col * (tile + gap);
       const y = outerPad + cell.row * (tile + gap);
@@ -96,7 +126,7 @@ export class CanvasCollageExporter implements ICollageExporter {
       ctx.clip();
 
       if (cell.track) {
-        const url = cell.track.highResCoverUrl || cell.track.coverUrl;
+        const url = cellToUrl.get(cell.index) || '';
         const img = loadedImages.get(url);
         if (img) {
           const w = img.naturalWidth || img.width;
@@ -116,11 +146,11 @@ export class CanvasCollageExporter implements ICollageExporter {
       ctx.restore();
     }
 
-    if (config.showAeroFrame) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    if (hasFooter) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
       ctx.font = `600 ${Math.max(14, Math.round(tile * 0.1))}px "Segoe UI", system-ui, sans-serif`;
       ctx.fillText(
-        `COLORIFY  •  ${grid.usedTracksCount} TRACKS  (${grid.cols}×${grid.rows})`,
+        trimmedFrameText,
         outerPad,
         outerPad + gridH + Math.round(footerH * 0.68)
       );
@@ -159,7 +189,7 @@ export class CanvasCollageExporter implements ICollageExporter {
     a.href = url;
     a.download =
       options.filename ||
-      `colorify-${config.sortMode}-${grid.cols}x${grid.rows}.${options.format}`;
+      `colorify-${config.sortMode}-${grid.cols}x${grid.rows}-${options.targetLongEdgePx}px.${options.format}`;
     document.body.appendChild(a);
     a.click();
     a.remove();

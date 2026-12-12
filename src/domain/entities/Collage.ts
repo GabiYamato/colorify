@@ -17,8 +17,7 @@ export interface CollageConfig {
   sortMode: SortMode;
   colorProperty: ColorProperty;
   gradientPreset: GradientPreset;
-  gradientStartHex: string;
-  gradientEndHex: string;
+  gradientStops: string[]; // [start, ...mids, end]
   gradientAngleDeg: number;
   centerMode: CenterMode;
   centerAnchorHex: string;
@@ -26,6 +25,7 @@ export interface CollageConfig {
   cornerRadiusPx: number;
   backgroundHex: string;
   showAeroFrame: boolean;
+  frameText: string;
 }
 
 export interface CollageCell {
@@ -51,13 +51,13 @@ export const DEFAULT_COLLAGE_CONFIG: CollageConfig = {
   sortMode: 'top-to-bottom',
   colorProperty: 'hue',
   gradientPreset: 'sunset-to-ocean',
-  gradientStartHex: '#ff7b54',
-  gradientEndHex: '#1b6ca8',
+  gradientStops: ['#ff7b54', '#f472b6', '#1b6ca8'],
   gradientAngleDeg: 135,
   centerMode: 'bright-to-dark',
-  centerAnchorHex: '#3b9dff',
+  centerAnchorHex: '#f472b6',
   gapPx: 4,
   cornerRadiusPx: 0,
   backgroundHex: '#0b1829',
   showAeroFrame: true,
+  frameText: 'My Playlist Collage',
 };

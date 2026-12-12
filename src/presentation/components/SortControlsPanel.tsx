@@ -8,11 +8,15 @@ import {
   Grid,
   Hand,
   Palette,
+  Plus,
   RectangleHorizontal,
   Shuffle,
   Square,
+  X,
 } from 'lucide-react';
 import type { CollageConfig } from '@/domain/entities/Collage';
+import { getGradientStopHexes } from '@/domain/services/collageSorter';
+import { solveGridDimensions } from '@/domain/services/gridSolver';
 import type {
   CenterMode,
   ColorProperty,
@@ -24,6 +28,7 @@ import type {
 import {
   AeroWindow,
   Button,
+  Input,
   Select,
   SelectContent,
   SelectItem,
@@ -94,6 +99,19 @@ const SORT_OPTIONS: Array<{
   },
 ];
 
+const RECT_ASPECTS: Array<{ id: RectangleAspect; label: string }> = [
+  { id: '16:9', label: '16:9 Wide' },
+  { id: '16:10', label: '16:10 Laptop' },
+  { id: '4:3', label: '4:3 Classic' },
+  { id: '3:2', label: '3:2 Photo' },
+  { id: '21:9', label: '21:9 Ultrawide' },
+  { id: '2:3', label: '2:3 Portrait' },
+  { id: '9:16', label: '9:16 Tall' },
+  { id: 'custom-cols', label: 'Custom Cols' },
+];
+
+const BACKDROP_PRESETS = ['#0b1829', '#000000', '#ffffff', '#2b1724', '#f7e6ef'];
+
 export function SortControlsPanel({
   config,
   onUpdateConfig,
@@ -113,6 +131,43 @@ export function SortControlsPanel({
   onMinimize,
   onToggleMaximize,
 }: SortControlsPanelProps) {
+  const activeStops = getGradientStopHexes(
+    config.gradientPreset,
+    config.gradientStops
+  );
+
+  const previewCss =
+    config.gradientPreset === 'rainbow-matrix'
+      ? 'linear-gradient(90deg, #ff4d6d, #ffb703, #38b000, #00b4d8, #7209b7)'
+      : `linear-gradient(${config.gradientAngleDeg}deg, ${activeStops.join(', ')})`;
+
+  const updateStop = (index: number, hex: string) => {
+    const next = [...config.gradientStops];
+    next[index] = hex;
+    onUpdateConfig({ gradientPreset: 'custom-multi', gradientStops: next });
+  };
+
+  const addMidColor = () => {
+    const next = [...config.gradientStops];
+    const insertAt = Math.max(1, next.length - 1);
+    next.splice(insertAt, 0, '#f472b6');
+    onUpdateConfig({ gradientPreset: 'custom-multi', gradientStops: next });
+  };
+
+  const removeMidColor = (index: number) => {
+    if (config.gradientStops.length <= 2) return;
+    const next = config.gradientStops.filter((_, i) => i !== index);
+    onUpdateConfig({ gradientPreset: 'custom-multi', gradientStops: next });
+  };
+
+  const squareDim = solveGridDimensions(
+    trackCount,
+    'square',
+    config.aspectRatio,
+    config.customColumns,
+    config.fillPolicy
+  );
+
   return (
     <AeroWindow
       title="Grid & Color Sorting"
@@ -132,11 +187,11 @@ export function SortControlsPanel({
       onToggleMaximize={onToggleMaximize}
     >
       <div className="space-y-3">
-        {/* GRID SHAPE */}
+        {/* GRID SHAPE & CLOSEST ASPECT */}
         <div className="space-y-2">
           <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-900">
-            <Grid className="h-3.5 w-3.5 text-[#1759a8]" />
-            Collage Shape
+            <Grid className="h-3.5 w-3.5 text-[#8c4373]" />
+            Collage Shape &amp; Closest Grid Fit
           </label>
           <div className="grid grid-cols-2 gap-1.5">
             <Button
@@ -145,7 +200,7 @@ export function SortControlsPanel({
               onClick={() => onUpdateConfig({ shape: 'square' })}
             >
               <Square className="h-3.5 w-3.5" />
-              Square
+              Square ({squareDim.cols}×{squareDim.rows})
             </Button>
             <Button
               variant={config.shape === 'rectangle' ? 'primary' : 'aero'}
@@ -161,7 +216,7 @@ export function SortControlsPanel({
             <div className="grid grid-cols-2 gap-1.5 pt-0.5">
               <div>
                 <span className="mb-0.5 block text-[10.5px] text-slate-700">
-                  Aspect Ratio
+                  Grid Aspect
                 </span>
                 <Select
                   value={config.aspectRatio}
@@ -173,12 +228,20 @@ export function SortControlsPanel({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="16:9">16:9 Wide</SelectItem>
-                    <SelectItem value="4:3">4:3 Classic</SelectItem>
-                    <SelectItem value="3:2">3:2 Photo</SelectItem>
-                    <SelectItem value="2:3">2:3 Portrait</SelectItem>
-                    <SelectItem value="9:16">9:16 Tall</SelectItem>
-                    <SelectItem value="custom-cols">Custom Cols</SelectItem>
+                    {RECT_ASPECTS.map((a) => {
+                      const d = solveGridDimensions(
+                        trackCount,
+                        'rectangle',
+                        a.id,
+                        config.customColumns,
+                        config.fillPolicy
+                      );
+                      return (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.label} ({d.cols}×{d.rows})
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -245,7 +308,7 @@ export function SortControlsPanel({
         </div>
 
         {/* SORT MODE */}
-        <div className="space-y-1.5 border-t border-[#c3d0de] pt-2.5">
+        <div className="space-y-1.5 border-t border-[#d6c5d3] pt-2.5">
           <label className="block text-[11px] font-semibold text-slate-900">
             Color Sorting Algorithm
           </label>
@@ -268,7 +331,7 @@ export function SortControlsPanel({
                     </div>
                     <div
                       className={`text-[10px] leading-tight ${
-                        active ? 'text-sky-100' : 'text-slate-600'
+                        active ? 'text-pink-100' : 'text-slate-600'
                       }`}
                     >
                       {opt.desc}
@@ -282,7 +345,7 @@ export function SortControlsPanel({
 
         {/* MODE-SPECIFIC PARAMETERS */}
         {(config.sortMode === 'top-to-bottom' || config.sortMode === 'bottom-to-top') && (
-          <div className="space-y-1 border border-[#9eb3c8] bg-white p-2">
+          <div className="space-y-1 border border-[#b59eb0] bg-white p-2">
             <span className="block text-[10.5px] font-semibold text-slate-800">
               Sort Axis Metric
             </span>
@@ -306,56 +369,133 @@ export function SortControlsPanel({
         )}
 
         {config.sortMode === 'gradient' && (
-          <div className="space-y-2 border border-[#9eb3c8] bg-white p-2">
+          <div className="space-y-2 border border-[#b59eb0] bg-white p-2">
             <div>
               <span className="mb-1 block text-[10.5px] font-semibold text-slate-800">
-                Gradient Palette Target
+                Gradient Palette
               </span>
               <Select
                 value={config.gradientPreset}
-                onValueChange={(v) =>
-                  onUpdateConfig({ gradientPreset: v as GradientPreset })
-                }
+                onValueChange={(v) => {
+                  const preset = v as GradientPreset;
+                  if (preset === 'custom-multi') {
+                    onUpdateConfig({
+                      gradientPreset: preset,
+                      gradientStops:
+                        config.gradientStops.length >= 2
+                          ? config.gradientStops
+                          : ['#ff7b54', '#f472b6', '#1b6ca8'],
+                    });
+                  } else {
+                    onUpdateConfig({ gradientPreset: preset });
+                  }
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="sunset-to-ocean">Sunset → Ocean</SelectItem>
+                  <SelectItem value="sakura-dusk">Sakura → Dusk</SelectItem>
                   <SelectItem value="rainbow-matrix">2D Rainbow Matrix</SelectItem>
                   <SelectItem value="daylight-to-midnight">
                     Daylight → Midnight
                   </SelectItem>
                   <SelectItem value="aurora-glass">Aero Aurora</SelectItem>
-                  <SelectItem value="custom-two-tone">Custom Two-Tone</SelectItem>
+                  <SelectItem value="custom-multi">
+                    Custom (Start / Mid / End)
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
-            {config.gradientPreset === 'custom-two-tone' && (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center justify-between border border-[#9eb3c8] bg-[#f6f9fc] px-2 py-1 text-[10.5px]">
-                  <span>Start</span>
-                  <input
-                    type="color"
-                    value={config.gradientStartHex}
-                    onChange={(e) =>
-                      onUpdateConfig({ gradientStartHex: e.target.value })
+            {/* Live Palette Preview Strip */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] text-slate-600">
+                <span>Palette Preview</span>
+                {config.gradientPreset !== 'custom-multi' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateConfig({
+                        gradientPreset: 'custom-multi',
+                        gradientStops: getGradientStopHexes(
+                          config.gradientPreset,
+                          config.gradientStops
+                        ),
+                      })
                     }
-                    className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
-                  />
-                </label>
-                <label className="flex items-center justify-between border border-[#9eb3c8] bg-[#f6f9fc] px-2 py-1 text-[10.5px]">
-                  <span>End</span>
-                  <input
-                    type="color"
-                    value={config.gradientEndHex}
-                    onChange={(e) =>
-                      onUpdateConfig({ gradientEndHex: e.target.value })
-                    }
-                    className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
-                  />
-                </label>
+                    className="text-[10px] underline text-[#7d3666] cursor-pointer"
+                  >
+                    Customize stops
+                  </button>
+                )}
+              </div>
+              <div
+                className="h-5 w-full border border-slate-500/70 shadow-inner"
+                style={{ background: previewCss }}
+              />
+            </div>
+
+            {config.gradientPreset === 'custom-multi' && (
+              <div className="space-y-1.5 border-t border-[#e0d2de] pt-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-semibold text-slate-800">
+                    Gradient Stops ({config.gradientStops.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={addMidColor}
+                    className="aero-btn inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] cursor-pointer"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Add Mid
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  {config.gradientStops.map((hex, idx) => {
+                    const isStart = idx === 0;
+                    const isEnd = idx === config.gradientStops.length - 1;
+                    const label = isStart
+                      ? 'Start'
+                      : isEnd
+                        ? 'End'
+                        : `Mid ${idx}`;
+                    return (
+                      <div
+                        key={`stop-${idx}`}
+                        className="flex items-center justify-between gap-2 border border-[#d6c5d3] bg-[#fbf7fa] px-2 py-0.5 text-[10.5px]"
+                      >
+                        <span className="font-medium text-slate-700 w-10">
+                          {label}
+                        </span>
+                        <input
+                          type="color"
+                          value={hex}
+                          onChange={(e) => updateStop(idx, e.target.value)}
+                          onInput={(e) =>
+                            updateStop(idx, (e.target as HTMLInputElement).value)
+                          }
+                          className="h-4 w-7 cursor-pointer border border-slate-400 bg-transparent p-0"
+                        />
+                        <span className="font-mono text-[10px] text-slate-600 flex-1">
+                          {hex}
+                        </span>
+                        {!isStart && !isEnd && (
+                          <button
+                            type="button"
+                            onClick={() => removeMidColor(idx)}
+                            title="Remove mid color"
+                            className="p-0.5 text-slate-500 hover:text-red-700 cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -378,7 +518,7 @@ export function SortControlsPanel({
         )}
 
         {config.sortMode === 'center-outward' && (
-          <div className="space-y-2 border border-[#9eb3c8] bg-white p-2">
+          <div className="space-y-2 border border-[#b59eb0] bg-white p-2">
             <div>
               <span className="mb-1 block text-[10.5px] font-semibold text-slate-800">
                 Radial Flow
@@ -410,13 +550,18 @@ export function SortControlsPanel({
             </div>
 
             {config.centerMode === 'anchor-color' && (
-              <label className="flex items-center justify-between border border-[#9eb3c8] bg-[#f6f9fc] px-2 py-1 text-[11px]">
+              <label className="flex items-center justify-between border border-[#b59eb0] bg-[#fcf7fa] px-2 py-1 text-[11px]">
                 <span>Center Anchor Color</span>
                 <input
                   type="color"
                   value={config.centerAnchorHex}
                   onChange={(e) =>
                     onUpdateConfig({ centerAnchorHex: e.target.value })
+                  }
+                  onInput={(e) =>
+                    onUpdateConfig({
+                      centerAnchorHex: (e.target as HTMLInputElement).value,
+                    })
                   }
                   className="h-4 w-7 cursor-pointer border-0 bg-transparent p-0"
                 />
@@ -426,7 +571,7 @@ export function SortControlsPanel({
         )}
 
         {config.sortMode === 'custom' && (
-          <div className="space-y-1.5 border border-[#9eb3c8] bg-white p-2">
+          <div className="space-y-1.5 border border-[#b59eb0] bg-white p-2">
             <p className="text-[10.5px] text-slate-700">
               Drag any album cover onto another tile to swap positions.
             </p>
@@ -444,10 +589,10 @@ export function SortControlsPanel({
         )}
 
         {/* VISUAL STYLING & CORNERS */}
-        <div className="space-y-2 border-t border-[#c3d0de] pt-2.5">
+        <div className="space-y-2 border-t border-[#d6c5d3] pt-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-slate-800">
-              Rounded UI & Cover Corners
+              Rounded UI &amp; Cover Corners
             </span>
             <Switch
               checked={!sharpCorners}
@@ -486,14 +631,52 @@ export function SortControlsPanel({
             />
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-800">Canvas Backdrop</span>
-            <input
-              type="color"
-              value={config.backgroundHex}
-              onChange={(e) => onUpdateConfig({ backgroundHex: e.target.value })}
-              className="h-5 w-8 cursor-pointer border border-slate-500 bg-transparent p-0"
-            />
+          {/* Canvas Backdrop (Color Picker + Hex + Presets) */}
+          <div className="space-y-1.5 pt-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-800">Canvas Backdrop</span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="color"
+                  value={config.backgroundHex}
+                  onChange={(e) =>
+                    onUpdateConfig({ backgroundHex: e.target.value })
+                  }
+                  onInput={(e) =>
+                    onUpdateConfig({
+                      backgroundHex: (e.target as HTMLInputElement).value,
+                    })
+                  }
+                  className="h-6 w-8 cursor-pointer border border-slate-500 bg-transparent p-0"
+                />
+                <Input
+                  value={config.backgroundHex}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (/^#[0-9a-fA-F]{0,6}$/.test(val)) {
+                      onUpdateConfig({ backgroundHex: val });
+                    }
+                  }}
+                  className="h-6 w-20 font-mono text-[10.5px]"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              {BACKDROP_PRESETS.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => onUpdateConfig({ backgroundHex: hex })}
+                  title={`Backdrop ${hex}`}
+                  className={`h-4 flex-1 border cursor-pointer ${
+                    config.backgroundHex.toLowerCase() === hex
+                      ? 'border-pink-600 ring-1 ring-pink-400'
+                      : 'border-slate-400'
+                  }`}
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+            </div>
           </div>
 
           <div className="flex items-center justify-between">
@@ -505,6 +688,19 @@ export function SortControlsPanel({
               onCheckedChange={(v) => onUpdateConfig({ showAeroFrame: v })}
             />
           </div>
+
+          {config.showAeroFrame && (
+            <div className="space-y-1">
+              <span className="block text-[10.5px] text-slate-700">
+                Frame Text (leave empty to hide)
+              </span>
+              <Input
+                value={config.frameText}
+                onChange={(e) => onUpdateConfig({ frameText: e.target.value })}
+                placeholder="Type custom collage caption..."
+              />
+            </div>
+          )}
         </div>
       </div>
     </AeroWindow>

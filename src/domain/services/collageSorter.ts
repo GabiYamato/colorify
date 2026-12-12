@@ -1,8 +1,29 @@
 import type { CollageConfig, CollageGrid } from '../entities/Collage';
 import type { OklabColor, Track } from '../entities/Track';
-import type { ColorProperty } from '../value-objects/CollageTypes';
+import type { ColorProperty, GradientPreset } from '../value-objects/CollageTypes';
 import { hexToRgb, lerpOklab, oklabDistanceSq, rgbToOklab } from './colorMath';
 import { solveGridDimensions } from './gridSolver';
+
+export function getGradientStopHexes(
+  preset: GradientPreset,
+  customStops: string[]
+): string[] {
+  switch (preset) {
+    case 'sunset-to-ocean':
+      return ['#ff7b54', '#f59e0b', '#114b8b'];
+    case 'daylight-to-midnight':
+      return ['#f8fafc', '#94a3b8', '#0e172a'];
+    case 'aurora-glass':
+      return ['#6df0c8', '#56b4f9', '#2a459c'];
+    case 'sakura-dusk':
+      return ['#ffd6e7', '#f472b6', '#4c1d95'];
+    case 'rainbow-matrix':
+      return ['#ff4d6d', '#ffb703', '#38b000', '#00b4d8', '#7209b7'];
+    case 'custom-multi':
+    default:
+      return customStops.length >= 2 ? customStops : ['#ff7b54', '#1b6ca8'];
+  }
+}
 
 function getTrackLab(track: Track): OklabColor {
   if (track.colorProfile) return track.colorProfile.oklab;
@@ -14,7 +35,6 @@ function getPropertyScore(track: Track, prop: ColorProperty): number {
   if (!p) return 0;
   switch (prop) {
     case 'hue': {
-      // Group achromatic (low saturation/chroma) gently at the end/darkness side
       if (p.chroma < 0.025) return 360 + (1 - p.luminance) * 100;
       return p.hsl.h;
     }
@@ -34,9 +54,16 @@ function secondaryScore(track: Track, prop: ColorProperty): number {
   return p.hsl.h;
 }
 
-/**
- * Generates target OKLab colors for each grid cell in Gradient mode.
- */
+function sampleMultiStopOklab(stops: OklabColor[], t: number): OklabColor {
+  if (stops.length === 0) return { L: 0.5, a: 0, b: 0 };
+  if (stops.length === 1) return stops[0];
+  const clamped = Math.max(0, Math.min(1, t));
+  const scaled = clamped * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(scaled));
+  const localT = scaled - idx;
+  return lerpOklab(stops[idx], stops[idx + 1], localT);
+}
+
 function buildGradientField(
   rows: number,
   cols: number,
@@ -49,7 +76,6 @@ function buildGradientField(
   const dirY = Math.sin(angleRad);
 
   const projectT = (nx: number, ny: number): number => {
-    // nx, ny in [-0.5, 0.5]
     const cx = nx - 0.5;
     const cy = ny - 0.5;
     const maxSpan = (Math.abs(dirX) + Math.abs(dirY)) * 0.5 || 0.5;
@@ -74,43 +100,20 @@ function buildGradientField(
     return field;
   }
 
-  let startLab: OklabColor;
-  let endLab: OklabColor;
-
-  switch (config.gradientPreset) {
-    case 'sunset-to-ocean':
-      startLab = rgbToOklab(hexToRgb('#ff7b54'));
-      endLab = rgbToOklab(hexToRgb('#114b8b'));
-      break;
-    case 'daylight-to-midnight':
-      startLab = rgbToOklab(hexToRgb('#f6f8fc'));
-      endLab = rgbToOklab(hexToRgb('#0e172a'));
-      break;
-    case 'aurora-glass':
-      startLab = rgbToOklab(hexToRgb('#6df0c8'));
-      endLab = rgbToOklab(hexToRgb('#2a459c'));
-      break;
-    case 'custom-two-tone':
-    default:
-      startLab = rgbToOklab(hexToRgb(config.gradientStartHex));
-      endLab = rgbToOklab(hexToRgb(config.gradientEndHex));
-      break;
-  }
+  const stopHexes = getGradientStopHexes(config.gradientPreset, config.gradientStops);
+  const stopLabs = stopHexes.map((hex) => rgbToOklab(hexToRgb(hex)));
 
   for (let r = 0; r < rows; r++) {
     const ny = rows === 1 ? 0.5 : r / (rows - 1);
     for (let c = 0; c < cols; c++) {
       const nx = cols === 1 ? 0.5 : c / (cols - 1);
       const t = projectT(nx, ny);
-      field[r * cols + c] = lerpOklab(startLab, endLab, t);
+      field[r * cols + c] = sampleMultiStopOklab(stopLabs, t);
     }
   }
   return field;
 }
 
-/**
- * Generates target scalar or OKLab priorities for Center-Outward radial sorting.
- */
 function radialDistance(r: number, c: number, rows: number, cols: number): number {
   const cr = (rows - 1) / 2;
   const cc = (cols - 1) / 2;
@@ -120,17 +123,11 @@ function radialDistance(r: number, c: number, rows: number, cols: number): numbe
   return Math.hypot(dr, dc) / maxD;
 }
 
-/**
- * Assigns tracks to target OKLab field cells using greedy seed + 2-opt swap refinement.
- * Fast in O(N^2) for typical playlist sizes (<600) while producing very smooth 2D transitions.
- */
 function assignTracksToLabField(tracks: Track[], targets: OklabColor[]): Track[] {
   const n = Math.min(tracks.length, targets.length);
   if (n <= 1) return tracks.slice(0, n);
 
   const trackLabs = tracks.slice(0, n).map(getTrackLab);
-
-  // Order slots by distance from grid center or first target so greedy picks clean anchors
   const assigned = new Array<number>(n);
   const used = new Uint8Array(n);
 
@@ -150,7 +147,6 @@ function assignTracksToLabField(tracks: Track[], targets: OklabColor[]): Track[]
     used[bestTrack] = 1;
   }
 
-  // 2-opt local swap refinement
   const maxPasses = n > 250 ? 2 : 5;
   for (let pass = 0; pass < maxPasses; pass++) {
     let improved = false;
@@ -198,9 +194,6 @@ function buildTrackPool(
   return tracks.slice(0, capacity);
 }
 
-/**
- * Pure domain service that arranges tracks into a spatial collage grid.
- */
 export function buildSortedCollage(
   allTracks: Track[],
   config: CollageConfig,
@@ -253,7 +246,6 @@ export function buildSortedCollage(
     }
   } else if (config.sortMode === 'top-to-bottom' || config.sortMode === 'bottom-to-top') {
     const descending = config.sortMode === 'top-to-bottom';
-    // For hue, top-to-bottom goes 0->360 (warm red at top to violet at bottom) when top-to-bottom
     const ascendingHue = config.colorProperty === 'hue' ? descending : !descending;
 
     const sorted = [...pool].sort((a, b) => {
@@ -271,7 +263,6 @@ export function buildSortedCollage(
       return secondaryScore(b, config.colorProperty) - secondaryScore(a, config.colorProperty);
     });
 
-    // Smooth each row internally by secondary property so transitions across columns feel cohesive
     ordered = [];
     for (let r = 0; r < rows; r++) {
       const rowSlice = sorted.slice(r * cols, (r + 1) * cols);
@@ -289,7 +280,6 @@ export function buildSortedCollage(
     const activeField = fullField.slice(0, pool.length);
     ordered = assignTracksToLabField(pool, activeField);
   } else if (config.sortMode === 'center-outward') {
-    // Compute radial slot coordinates for the active cell count
     const activeSlots = Array.from({ length: pool.length }, (_, idx) => {
       const r = Math.floor(idx / cols);
       const c = idx % cols;
@@ -320,11 +310,11 @@ export function buildSortedCollage(
         if (!p) return 0;
         switch (config.centerMode) {
           case 'bright-to-dark':
-            return -p.luminance; // brightest first
+            return -p.luminance;
           case 'dark-to-bright':
-            return p.luminance; // darkest first
+            return p.luminance;
           case 'vibrant-to-muted':
-            return -p.chroma; // most saturated/vibrant first
+            return -p.chroma;
           default:
             return 0;
         }

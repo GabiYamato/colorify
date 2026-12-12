@@ -16,7 +16,10 @@ export async function GET(request: Request) {
     }
 
     const results = await searchYtmSongs(query, limit);
-    return NextResponse.json({ results });
+    return NextResponse.json(
+      { results },
+      { headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=86400' } }
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'YouTube Music search failed.';

@@ -9,10 +9,14 @@ function getAspectNumeric(aspect: RectangleAspect): number {
   switch (aspect) {
     case '16:9':
       return 16 / 9;
+    case '16:10':
+      return 16 / 10;
     case '4:3':
       return 4 / 3;
     case '3:2':
       return 3 / 2;
+    case '21:9':
+      return 21 / 9;
     case '2:3':
       return 2 / 3;
     case '9:16':

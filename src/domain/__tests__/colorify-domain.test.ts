@@ -114,6 +114,17 @@ describe('buildSortedCollage', () => {
     expect(topL).toBeGreaterThan(bottomL);
   });
 
+  it('supports custom multi-stop gradients (start + mid + end)', () => {
+    const grid = buildSortedCollage(tracks, {
+      ...DEFAULT_COLLAGE_CONFIG,
+      sortMode: 'gradient',
+      gradientPreset: 'custom-multi',
+      gradientStops: ['#ff0000', '#00ff00', '#0000ff'],
+      gradientAngleDeg: 0,
+    });
+    expect(grid.cells.filter((c) => c.track !== null)).toHaveLength(9);
+  });
+
   it('respects custom track order ids', () => {
     const customIds = ['cyan', 'purple', 'red'];
     const grid = buildSortedCollage(

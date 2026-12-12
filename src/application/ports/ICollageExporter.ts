@@ -2,7 +2,7 @@ import type { CollageConfig, CollageGrid } from '@/domain/entities/Collage';
 
 export interface ExportOptions {
   format: 'png' | 'jpeg' | 'webp';
-  tileSizePx: number;
+  targetLongEdgePx: number;
   quality?: number;
   filename?: string;
 }

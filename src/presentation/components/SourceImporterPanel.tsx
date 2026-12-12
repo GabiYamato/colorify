@@ -30,19 +30,41 @@ import {
   type DesktopWindowRect,
 } from '@/shared';
 
-const YTM_LIKED_EXTRACTOR_SCRIPT = `(() => {
-  const rows = [...document.querySelectorAll('ytmusic-responsive-list-item-renderer')];
-  const tracks = rows.map(r => {
-    const links = [...r.querySelectorAll('a')];
-    const watchLink = links.find(a => a.href.includes('watch?v='));
-    const videoId = watchLink ? new URL(watchLink.href).searchParams.get('v') : null;
-    const title = watchLink?.textContent?.trim() || r.querySelector('.title')?.textContent?.trim() || '';
-    const artist = r.querySelector('.secondary-flex-columns yt-formatted-string')?.textContent?.trim() || '';
-    const coverUrl = r.querySelector('img')?.src || '';
-    return videoId ? { videoId, title, artist, coverUrl } : null;
-  }).filter(Boolean);
-  copy(JSON.stringify(tracks));
-  console.log('Copied ' + tracks.length + ' Liked Songs to clipboard!');
+// Auto-scrolls YouTube Music Liked Songs to load all virtualized items & grabs real HTTPS covers
+const YTM_LIKED_EXTRACTOR_SCRIPT = `(async () => {
+  const map = new Map();
+  const collect = () => {
+    for (const r of document.querySelectorAll('ytmusic-responsive-list-item-renderer')) {
+      const links = [...r.querySelectorAll('a')];
+      const watch = links.find(a => a.href.includes('watch?v='));
+      const videoId = watch ? new URL(watch.href).searchParams.get('v') : (r.data?.playlistItemData?.videoId || null);
+      if (!videoId) continue;
+      const title = watch?.textContent?.trim() || r.querySelector('.title')?.textContent?.trim() || '';
+      const artist = r.querySelector('.secondary-flex-columns yt-formatted-string')?.textContent?.trim() || '';
+      const polymerThumbs = r.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || r.__data?.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails;
+      const polyUrl = Array.isArray(polymerThumbs) && polymerThumbs.length ? polymerThumbs[polymerThumbs.length - 1].url : '';
+      const imgSrc = r.querySelector('img')?.src || '';
+      const coverUrl = (polyUrl && polyUrl.startsWith('https://')) ? polyUrl : (imgSrc.startsWith('https://') ? imgSrc : '');
+      const prev = map.get(videoId);
+      if (!prev || (!prev.coverUrl && coverUrl)) {
+        map.set(videoId, { videoId, title, artist, coverUrl });
+      }
+    }
+  };
+  let stale = 0, lastSize = 0;
+  for (let i = 0; i < 60 && stale < 5; i++) {
+    collect();
+    if (map.size === lastSize) stale++; else { stale = 0; lastSize = map.size; }
+    window.scrollBy(0, window.innerHeight * 1.6);
+    const scroller = document.scrollingElement || document.documentElement;
+    scroller.scrollTop = scroller.scrollHeight;
+    await new Promise(res => setTimeout(res, 650));
+  }
+  collect();
+  const out = JSON.stringify([...map.values()]);
+  if (typeof copy === 'function') copy(out);
+  else await navigator.clipboard.writeText(out);
+  console.log('Colorify: Copied ' + map.size + ' Liked Songs to clipboard! Paste into Colorify.');
 })();`;
 
 interface SourceImporterPanelProps {
@@ -58,7 +80,7 @@ interface SourceImporterPanelProps {
   onImportUrls: (raw: string) => Promise<void>;
   onImportLikedSongs: (raw: string, label?: string) => Promise<void>;
   onSearchSongs: (query: string) => Promise<void>;
-  onAddSearchHit: (hit: SearchTrackHit) => Promise<void>;
+  onAddSearchHit: (hit: SearchTrackHit) => Promise<boolean>;
   onRemoveSource: (sourceId: string) => void;
   onClearAll: () => void;
 
@@ -137,7 +159,7 @@ export function SourceImporterPanel({
     if (!file) return;
     const text = await file.text();
     setLikedText('');
-    await onImportLikedSongs(text, file.name.replace(/\.(csv|txt)$/i, ''));
+    await onImportLikedSongs(text, file.name.replace(/\.(csv|txt|json)$/i, ''));
     e.target.value = '';
   };
 
@@ -248,12 +270,21 @@ export function SourceImporterPanel({
           </form>
 
           {searchResults.length > 0 && (
-            <ScrollArea className="h-36 border border-[#8fa4ba] bg-white p-1">
+            <ScrollArea className="h-36 border border-[#968092] bg-white p-1">
               <div className="space-y-1">
                 {searchResults.map((hit) => (
                   <div
                     key={hit.videoId}
-                    className="flex items-center gap-2 p-1 hover:bg-[#dcebfa]"
+                    onClick={() => void onAddSearchHit(hit)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        void onAddSearchHit(hit);
+                      }
+                    }}
+                    className="flex items-center gap-2 p-1 hover:bg-[#f6e3ef] cursor-pointer"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -273,7 +304,10 @@ export function SourceImporterPanel({
                       variant="aero"
                       size="sm"
                       className="h-6 px-2"
-                      onClick={() => onAddSearchHit(hit)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void onAddSearchHit(hit);
+                      }}
                     >
                       Add
                     </Button>
@@ -285,11 +319,11 @@ export function SourceImporterPanel({
         </TabsContent>
 
         <TabsContent value="liked" className="space-y-2">
-          <div className="border border-[#9eb3c8] bg-[#f6f9fc] p-1.5 text-[10.5px] leading-snug text-slate-700 space-y-1">
+          <div className="border border-[#b59eb0] bg-[#fcf7fa] p-1.5 text-[10.5px] leading-snug text-slate-700 space-y-1">
             <div>
-              <strong>Fastest:</strong> Open{' '}
-              <code>music.youtube.com/playlist?list=LM</code>, copy the script
-              below, run it in DevTools Console, then paste the result here:
+              Open <code>music.youtube.com/playlist?list=LM</code>, run the
+              auto-scrolling script below in Console (grabs all songs &amp;
+              covers), then paste here:
             </div>
             <button
               type="button"
@@ -354,7 +388,7 @@ export function SourceImporterPanel({
         </TabsContent>
       </Tabs>
 
-      <div className="mt-2.5 flex items-center justify-between border-t border-[#c3d0de] pt-2">
+      <div className="mt-2.5 flex items-center justify-between border-t border-[#d6c5d3] pt-2">
         <span className="text-[11px] text-slate-800">Skip duplicate songs</span>
         <Switch checked={deduplicate} onCheckedChange={onChangeDeduplicate} />
       </div>
@@ -374,13 +408,13 @@ export function SourceImporterPanel({
         </div>
       )}
       {statusMessage && !importError && (
-        <div className="mt-2 border border-[#9eb3c8] bg-white px-2 py-1 text-[11px] text-slate-800">
+        <div className="mt-2 border border-[#b59eb0] bg-white px-2 py-1 text-[11px] text-slate-800">
           {statusMessage}
         </div>
       )}
 
       {sources.length > 0 && (
-        <div className="mt-2.5 space-y-1 border-t border-[#c3d0de] pt-2">
+        <div className="mt-2.5 space-y-1 border-t border-[#d6c5d3] pt-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-800">
               Loaded Sources ({sources.length})
@@ -397,7 +431,7 @@ export function SourceImporterPanel({
             {sources.map((src) => (
               <div
                 key={src.id}
-                className="flex items-center justify-between gap-2 border border-[#b4c3d3] bg-white px-2 py-1 text-[11px]"
+                className="flex items-center justify-between gap-2 border border-[#cbb7c7] bg-white px-2 py-1 text-[11px]"
               >
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-slate-900">
@@ -411,7 +445,7 @@ export function SourceImporterPanel({
                   type="button"
                   onClick={() => onRemoveSource(src.id)}
                   title="Remove source"
-                  className="p-0.5 text-slate-500 hover:bg-slate-200 hover:text-red-700 cursor-pointer"
+                  className="p-0.5 text-slate-500 hover:bg-rose-100 hover:text-red-700 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

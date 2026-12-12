@@ -16,7 +16,10 @@ export async function GET(request: Request) {
     }
 
     const track = await fetchYtmSong(videoId);
-    return NextResponse.json({ track });
+    return NextResponse.json(
+      { track },
+      { headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' } }
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'Failed to fetch YouTube Music track.';

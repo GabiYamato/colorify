@@ -30,7 +30,8 @@ export function AeroWallpaper({ theme }: AeroWallpaperProps) {
             alt=""
             className="h-full w-full object-cover object-center select-none"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-sky-950/15 via-transparent to-slate-950/35" />
+          {/* Very subtle rose-pink Aero glass tint over wallpaper */}
+          <div className="absolute inset-0 bg-gradient-to-b from-pink-200/14 via-rose-200/8 to-fuchsia-950/25" />
         </>
       ) : (
         <div

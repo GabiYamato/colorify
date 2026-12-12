@@ -41,7 +41,7 @@ function splitCsvLine(line: string): string[] {
  * Parses JSON from the browser Liked Songs extractor, Google Takeout CSV
  * (liked-music.csv / music-library-songs.csv), raw URLs, or "Song - Artist" lines.
  */
-export function parseLikedSongsText(rawText: string, maxEntries = 200): ParsedLikedSongEntry[] {
+export function parseLikedSongsText(rawText: string, maxEntries = 2000): ParsedLikedSongEntry[] {
   const trimmed = rawText.trim();
   if (!trimmed) return [];
 
@@ -60,7 +60,11 @@ export function parseLikedSongsText(rawText: string, maxEntries = 200): ParsedLi
         for (const row of parsed) {
           if (out.length >= maxEntries) break;
           const vid = row.videoId ? extractVideoId(row.videoId) || row.videoId : null;
-          if (vid && row.title && row.coverUrl) {
+          const validCover =
+            typeof row.coverUrl === 'string' &&
+            row.coverUrl.startsWith('https://') &&
+            !row.coverUrl.startsWith('data:');
+          if (vid && row.title && validCover && row.coverUrl) {
             if (seen.has(vid)) continue;
             seen.add(vid);
             out.push({

@@ -27,11 +27,21 @@ import {
   type DesktopWindowRect,
 } from '@/shared';
 
+const RESOLUTION_PRESETS = [
+  { value: '854', label: '854 × 480 px (480p)' },
+  { value: '1280', label: '1280 × 720 px (720p)' },
+  { value: '1920', label: '1920 × 1080 px (1080p)' },
+  { value: '2560', label: '2560 × 1440 px (1440p 2K)' },
+  { value: '3840', label: '3840 × 2160 px (2160p 4K)' },
+  { value: '7680', label: '7680 × 4320 px (4320p 8K)' },
+];
+
 interface CollageCanvasStageProps {
   grid: CollageGrid;
   config: CollageConfig;
   isExporting: boolean;
   isImporting: boolean;
+  onUpdateConfig: (patch: Partial<CollageConfig>) => void;
   onExport: (options: ExportOptions) => Promise<void>;
   onSwapCells: (fromIndex: number, toIndex: number) => void;
   onImportExample: (url: string) => Promise<void>;
@@ -56,6 +66,7 @@ export function CollageCanvasStage({
   config,
   isExporting,
   isImporting,
+  onUpdateConfig,
   onExport,
   onSwapCells,
   onImportExample,
@@ -77,7 +88,7 @@ export function CollageCanvasStage({
   const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
   const [zoomPct, setZoomPct] = React.useState(100);
   const [exportFormat, setExportFormat] = React.useState<'png' | 'jpeg' | 'webp'>('png');
-  const [tileSizePx, setTileSizePx] = React.useState<number>(300);
+  const [targetLongEdgePx, setTargetLongEdgePx] = React.useState<number>(1920);
 
   const hasTracks = grid.usedTracksCount > 0;
   const aspectRatio = `${grid.cols} / ${grid.rows}`;
@@ -112,14 +123,14 @@ export function CollageCanvasStage({
             className="hidden sm:inline-flex h-5 px-2 text-[10.5px]"
             onClick={onOpenPaletteDrawer}
           >
-            <Palette className="h-3 w-3 text-[#1759a8]" />
+            <Palette className="h-3 w-3 text-[#8c4373]" />
             Tracks
           </Button>
         ) : undefined
       }
     >
       {/* Classic Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#9eb3c8] bg-gradient-to-b from-white to-[#e6eef7] px-2.5 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border border-[#b59eb0] bg-gradient-to-b from-white to-[#f3eaf1] px-2.5 py-1.5">
         <div className="flex items-center gap-1.5">
           <Button
             variant="aero"
@@ -144,33 +155,35 @@ export function CollageCanvasStage({
           </Button>
 
           {hasTracks && (
-            <span className="hidden xl:inline-flex items-center gap-1 border border-[#b4c6d8] bg-white px-2 py-0.5 text-[10.5px] text-slate-700">
+            <span className="hidden xl:inline-flex items-center gap-1 border border-[#cbb7c7] bg-white px-2 py-0.5 text-[10.5px] text-slate-700">
               <GripHorizontal className="h-3 w-3" />
               Drag tiles to swap
             </span>
           )}
         </div>
 
-        {/* Export controls */}
+        {/* Export controls (480p -> 8K) */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="w-32">
+          <div className="w-48">
             <Select
-              value={String(tileSizePx)}
-              onValueChange={(v) => setTileSizePx(Number(v))}
+              value={String(targetLongEdgePx)}
+              onValueChange={(v) => setTargetLongEdgePx(Number(v))}
               disabled={!hasTracks}
             >
               <SelectTrigger className="h-6.5 text-[11px]">
-                <SelectValue placeholder="HD (300px)" />
+                <SelectValue placeholder="1920 × 1080 px (1080p)" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="180">Compact (180px)</SelectItem>
-                <SelectItem value="300">HD (300px)</SelectItem>
-                <SelectItem value="512">Ultra (512px)</SelectItem>
+                {RESOLUTION_PRESETS.map((res) => (
+                  <SelectItem key={res.value} value={res.value}>
+                    {res.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
 
-          <div className="w-22">
+          <div className="w-20">
             <Select
               value={exportFormat}
               onValueChange={(v) =>
@@ -196,7 +209,7 @@ export function CollageCanvasStage({
             onClick={() =>
               onExport({
                 format: exportFormat,
-                tileSizePx,
+                targetLongEdgePx,
               })
             }
           >
@@ -210,10 +223,10 @@ export function CollageCanvasStage({
         </div>
       </div>
 
-      {/* Main Collage Stage */}
-      <div className="relative flex min-h-[240px] flex-1 items-center justify-center overflow-auto border border-[#8fa4ba] bg-[#dde6f0] p-4 shadow-inner">
+      {/* Main Collage Stage (Shows subtle backdrop around collage) */}
+      <div className="relative flex min-h-[220px] flex-1 items-center justify-center overflow-auto border border-[#a892a3] bg-[#eadfe8] p-4 shadow-inner">
         {!hasTracks ? (
-          <div className="border border-[#7f9db9] bg-[#f4f7fb] p-5 text-center shadow-sm max-w-md">
+          <div className="border border-[#968092] bg-[#fcf7fa] p-5 text-center shadow-sm max-w-md">
             <h3 className="text-sm font-bold text-slate-900">
               No Album Covers Loaded Yet
             </h3>
@@ -249,13 +262,15 @@ export function CollageCanvasStage({
             }}
           >
             <div
-              className="mx-auto rounded-[var(--ui-radius)] shadow-[0_10px_28px_rgba(5,20,48,0.34)] transition-all duration-200"
+              className="mx-auto rounded-[var(--ui-radius)] shadow-[0_10px_28px_rgba(24,10,36,0.34)] transition-colors duration-150"
               style={{
                 backgroundColor: config.backgroundHex,
-                padding: config.showAeroFrame ? '12px' : `${config.gapPx}px`,
+                padding: config.showAeroFrame
+                  ? '12px'
+                  : `${Math.max(4, config.gapPx)}px`,
                 border: config.showAeroFrame
-                  ? '1px solid rgba(255,255,255,0.6)'
-                  : '1px solid rgba(15,35,70,0.35)',
+                  ? '1px solid rgba(255,245,252,0.65)'
+                  : '1px solid rgba(24,10,36,0.35)',
               }}
             >
               <div
@@ -275,7 +290,7 @@ export function CollageCanvasStage({
                     return (
                       <div
                         key={`empty-${cell.index}`}
-                        className="h-full w-full bg-white/5"
+                        className="h-full w-full bg-white/8"
                         style={{ borderRadius: `${config.cornerRadiusPx}px` }}
                       />
                     );
@@ -318,13 +333,13 @@ export function CollageCanvasStage({
                       }
                       className={`group relative aspect-square w-full overflow-hidden cursor-grab active:cursor-grabbing transition-transform duration-150 ${
                         isDragTarget
-                          ? 'ring-2 ring-cyan-300 scale-95 z-10'
+                          ? 'ring-2 ring-pink-300 scale-95 z-10'
                           : 'hover:scale-[1.06] hover:z-10 hover:shadow-[0_6px_16px_rgba(0,0,0,0.45)]'
                       }`}
                       style={{
                         borderRadius: `${config.cornerRadiusPx}px`,
                         backgroundColor:
-                          track.colorProfile?.dominantHex || '#163052',
+                          track.colorProfile?.dominantHex || '#2b1b2d',
                       }}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -339,12 +354,18 @@ export function CollageCanvasStage({
                 })}
               </div>
 
+              {/* Editable Frame Text */}
               {config.showAeroFrame && (
-                <div className="mt-2 flex items-center justify-between px-0.5 text-[10.5px] font-semibold tracking-wide text-white/85">
-                  <span>
-                    {grid.usedTracksCount} TRACKS ({grid.cols}×{grid.rows})
-                  </span>
-                  <span className="uppercase opacity-75">{config.sortMode}</span>
+                <div className="mt-2 flex items-center">
+                  <input
+                    type="text"
+                    value={config.frameText}
+                    onChange={(e) =>
+                      onUpdateConfig({ frameText: e.target.value })
+                    }
+                    placeholder="Click to edit frame text..."
+                    className="w-full bg-transparent px-0.5 text-[11px] font-semibold tracking-wide text-white/90 placeholder:text-white/40 focus:outline-none focus:bg-white/10"
+                  />
                 </div>
               )}
             </div>
@@ -353,7 +374,7 @@ export function CollageCanvasStage({
       </div>
 
       {/* Bottom Hover Inspector Strip */}
-      <div className="flex min-h-[44px] shrink-0 items-center justify-between gap-3 border border-[#9eb3c8] bg-white px-2.5 py-1">
+      <div className="flex min-h-[44px] shrink-0 items-center justify-between gap-3 border border-[#b59eb0] bg-white px-2.5 py-1">
         {hoveredTrack ? (
           <>
             <div className="flex min-w-0 items-center gap-2">
@@ -398,11 +419,6 @@ export function CollageCanvasStage({
                 ? 'Hover any album cover to inspect track info and color palette.'
                 : 'Ready to import tracks.'}
             </span>
-            {hasTracks && (
-              <span className="hidden sm:inline font-medium text-[#1659a8]">
-                {config.shape === 'square' ? 'Square' : `Rectangle (${config.aspectRatio})`}
-              </span>
-            )}
           </div>
         )}
       </div>

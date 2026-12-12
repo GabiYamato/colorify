@@ -16,7 +16,9 @@ export async function GET(request: Request) {
     }
 
     const result = await fetchYtmPlaylist(playlistId);
-    return NextResponse.json(result);
+    return NextResponse.json(result, {
+      headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' },
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : 'Failed to fetch YouTube Music playlist.';
