@@ -1,0 +1,366 @@
+'use client';
+
+import { useCallback, useMemo, useState } from 'react';
+import type { ExportOptions } from '@/application/ports/ICollageExporter';
+import type { SearchTrackHit } from '@/application/ports/IMusicSourceGateway';
+import { AnalyzeTrackColorsUseCase } from '@/application/use-cases/AnalyzeTrackColorsUseCase';
+import { BuildCollageUseCase } from '@/application/use-cases/BuildCollageUseCase';
+import { ImportMusicSourceUseCase } from '@/application/use-cases/ImportMusicSourceUseCase';
+import {
+  DEFAULT_COLLAGE_CONFIG,
+  type CollageConfig,
+  type CollageGrid,
+} from '@/domain/entities/Collage';
+import type { MusicSource, Track } from '@/domain/entities/Track';
+import { CanvasColorExtractor } from '@/infrastructure/color/CanvasColorExtractor';
+import { CanvasCollageExporter } from '@/infrastructure/export/CanvasCollageExporter';
+import { ClientMusicGateway } from '@/infrastructure/youtube-music/ClientMusicGateway';
+import type { AeroThemeId } from '@/shared';
+
+export const EXAMPLE_PLAYLIST_URL =
+  'https://music.youtube.com/playlist?list=PLWDGpLxn4FBY&si=_Mnm1q-4HAeAT1AH&drli=1';
+
+export function useColorifyWorkbench() {
+  const services = useMemo(() => {
+    const gateway = new ClientMusicGateway();
+    const extractor = new CanvasColorExtractor();
+    const exporter = new CanvasCollageExporter();
+    return {
+      gateway,
+      exporter,
+      importer: new ImportMusicSourceUseCase(gateway),
+      analyzer: new AnalyzeTrackColorsUseCase(extractor),
+      builder: new BuildCollageUseCase(),
+    };
+  }, []);
+
+  const [sources, setSources] = useState<MusicSource[]>([]);
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [config, setConfig] = useState<CollageConfig>(DEFAULT_COLLAGE_CONFIG);
+  const [customOrderIds, setCustomOrderIds] = useState<string[]>([]);
+  const [deduplicate, setDeduplicate] = useState(true);
+
+  const [isImporting, setIsImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [analysisProgress, setAnalysisProgress] = useState<{
+    completed: number;
+    total: number;
+  } | null>(null);
+
+  const [searchResults, setSearchResults] = useState<SearchTrackHit[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [aeroTheme, setAeroTheme] = useState<AeroThemeId>('harmony');
+
+  const analyzeAndCommitTracks = useCallback(
+    async (nextTracks: Track[]) => {
+      setTracks(nextTracks);
+      const unanalyzed = nextTracks.filter((t) => !t.colorProfile).length;
+      if (unanalyzed === 0) return;
+
+      setAnalysisProgress({ completed: 0, total: unanalyzed });
+      try {
+        const analyzed = await services.analyzer.execute(
+          nextTracks,
+          ({ completed, total }) => {
+            setAnalysisProgress({ completed, total });
+          },
+          6
+        );
+        setTracks(analyzed);
+      } finally {
+        setAnalysisProgress(null);
+      }
+    },
+    [services]
+  );
+
+  const importFromUrls = useCallback(
+    async (rawInput: string) => {
+      const lines = rawInput
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (lines.length === 0) {
+        setImportError('Paste at least one YouTube Music playlist or song URL.');
+        return;
+      }
+
+      setIsImporting(true);
+      setImportError(null);
+      setStatusMessage(null);
+
+      try {
+        let workingTracks = [...tracks];
+        const addedSources: MusicSource[] = [];
+        let totalAdded = 0;
+        let totalSkipped = 0;
+
+        for (const line of lines) {
+          const batch = await services.importer.importUrlOrInput(line);
+          const merged = services.importer.mergeIntoCollection(
+            workingTracks,
+            batch,
+            deduplicate
+          );
+          workingTracks = merged.tracks;
+          addedSources.push(merged.source);
+          totalAdded += merged.addedCount;
+          totalSkipped += merged.skippedDuplicateCount;
+        }
+
+        setSources((prev) => [...prev, ...addedSources]);
+        setStatusMessage(
+          `Imported ${totalAdded} song${totalAdded === 1 ? '' : 's'}${
+            totalSkipped > 0 ? ` (${totalSkipped} duplicate${totalSkipped === 1 ? '' : 's'} skipped)` : ''
+          }.`
+        );
+        await analyzeAndCommitTracks(workingTracks);
+      } catch (err) {
+        setImportError(
+          err instanceof Error ? err.message : 'Failed to import YouTube Music link.'
+        );
+      } finally {
+        setIsImporting(false);
+      }
+    },
+    [tracks, deduplicate, services, analyzeAndCommitTracks]
+  );
+
+  const importLikedSongsDump = useCallback(
+    async (rawText: string, label?: string) => {
+      setIsImporting(true);
+      setImportError(null);
+      setStatusMessage(null);
+
+      try {
+        const batch = await services.importer.importLikedSongsDump(
+          rawText,
+          label || 'Liked Songs'
+        );
+        const merged = services.importer.mergeIntoCollection(
+          tracks,
+          batch,
+          deduplicate
+        );
+        setSources((prev) => [...prev, merged.source]);
+        setStatusMessage(
+          `Resolved ${merged.addedCount} liked song${merged.addedCount === 1 ? '' : 's'}.`
+        );
+        await analyzeAndCommitTracks(merged.tracks);
+      } catch (err) {
+        setImportError(
+          err instanceof Error ? err.message : 'Failed to import Liked Songs.'
+        );
+      } finally {
+        setIsImporting(false);
+      }
+    },
+    [tracks, deduplicate, services, analyzeAndCommitTracks]
+  );
+
+  const searchTracks = useCallback(
+    async (query: string) => {
+      const q = query.trim();
+      if (!q) {
+        setSearchResults([]);
+        return;
+      }
+      setIsSearching(true);
+      setImportError(null);
+      try {
+        const hits = await services.gateway.searchSongs(q, 10);
+        setSearchResults(hits);
+      } catch (err) {
+        setImportError(err instanceof Error ? err.message : 'Search failed.');
+      } finally {
+        setIsSearching(false);
+      }
+    },
+    [services]
+  );
+
+  const addSearchHit = useCallback(
+    async (hit: SearchTrackHit) => {
+      const sourceId = `search_${hit.videoId}_${Date.now()}`;
+      const track: Track = {
+        id: `${sourceId}::${hit.videoId}`,
+        videoId: hit.videoId,
+        title: hit.title,
+        artist: hit.artist,
+        album: hit.album,
+        duration: hit.duration,
+        coverUrl: hit.coverUrl,
+        highResCoverUrl: hit.highResCoverUrl,
+        sourceId,
+        sourceTitle: 'Song Search',
+        included: true,
+      };
+
+      const merged = services.importer.mergeIntoCollection(
+        tracks,
+        {
+          source: {
+            id: sourceId,
+            type: 'search',
+            title: hit.title,
+            subtitle: hit.artist,
+            trackCount: 1,
+            importedAt: new Date().toISOString(),
+          },
+          tracks: [track],
+        },
+        deduplicate
+      );
+
+      if (merged.addedCount === 0) {
+        setStatusMessage(`"${hit.title}" is already in your collage.`);
+        return;
+      }
+
+      setSources((prev) => {
+        const existingSearch = prev.find((s) => s.type === 'search');
+        if (existingSearch) {
+          return prev.map((s) =>
+            s.id === existingSearch.id
+              ? { ...s, trackCount: s.trackCount + 1 }
+              : s
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: sourceId,
+            type: 'search',
+            title: 'Picked Songs',
+            trackCount: 1,
+            importedAt: new Date().toISOString(),
+          },
+        ];
+      });
+      setStatusMessage(`Added "${hit.title}" by ${hit.artist}.`);
+      await analyzeAndCommitTracks(merged.tracks);
+    },
+    [tracks, deduplicate, services, analyzeAndCommitTracks]
+  );
+
+  const removeSource = useCallback((sourceId: string) => {
+    setSources((prev) => prev.filter((s) => s.id !== sourceId));
+    setTracks((prev) => prev.filter((t) => t.sourceId !== sourceId && !t.id.startsWith(sourceId)));
+  }, []);
+
+  const clearAllTracks = useCallback(() => {
+    setSources([]);
+    setTracks([]);
+    setCustomOrderIds([]);
+    setImportError(null);
+    setStatusMessage(null);
+  }, []);
+
+  const toggleTrackIncluded = useCallback((trackId: string) => {
+    setTracks((prev) =>
+      prev.map((t) => (t.id === trackId ? { ...t, included: !t.included } : t))
+    );
+  }, []);
+
+  const removeTrack = useCallback((trackId: string) => {
+    setTracks((prev) => prev.filter((t) => t.id !== trackId));
+    setCustomOrderIds((prev) => prev.filter((id) => id !== trackId));
+  }, []);
+
+  const grid: CollageGrid = useMemo(() => {
+    return services.builder.execute(tracks, config, customOrderIds);
+  }, [services, tracks, config, customOrderIds]);
+
+  const updateConfig = useCallback(
+    (patch: Partial<CollageConfig>) => {
+      if (patch.sortMode === 'custom' && config.sortMode !== 'custom') {
+        // Seed custom order from current grid layout so the user starts from their visible arrangement
+        const currentIds = grid.cells
+          .map((c) => c.track?.id)
+          .filter((id): id is string => Boolean(id));
+        if (currentIds.length > 0) {
+          setCustomOrderIds(currentIds);
+        }
+      }
+      setConfig((prev) => ({ ...prev, ...patch }));
+    },
+    [config.sortMode, grid.cells]
+  );
+
+  const swapCollageCells = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      const nextIds = services.builder.swapCells(grid, fromIndex, toIndex);
+      setCustomOrderIds(nextIds);
+      if (config.sortMode !== 'custom') {
+        setConfig((prev) => ({ ...prev, sortMode: 'custom' }));
+      }
+    },
+    [services, grid, config.sortMode]
+  );
+
+  const shuffleCustomOrder = useCallback(() => {
+    const ids = tracks.filter((t) => t.included).map((t) => t.id);
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+    }
+    setCustomOrderIds(ids);
+    setConfig((prev) => ({ ...prev, sortMode: 'custom' }));
+  }, [tracks]);
+
+  const exportCollage = useCallback(
+    async (options: ExportOptions) => {
+      if (grid.usedTracksCount === 0) return;
+      setIsExporting(true);
+      try {
+        await services.exporter.downloadCollage(grid, config, options);
+      } finally {
+        setIsExporting(false);
+      }
+    },
+    [services, grid, config]
+  );
+
+  const spectrumHexes = useMemo(() => {
+    const hexes = grid.cells
+      .map((c) => c.track?.colorProfile?.dominantHex)
+      .filter((h): h is string => Boolean(h));
+    if (hexes.length <= 36) return hexes;
+    const step = hexes.length / 36;
+    return Array.from({ length: 36 }, (_, i) => hexes[Math.floor(i * step)]);
+  }, [grid.cells]);
+
+  return {
+    sources,
+    tracks,
+    grid,
+    config,
+    deduplicate,
+    setDeduplicate,
+    isImporting,
+    importError,
+    statusMessage,
+    analysisProgress,
+    searchResults,
+    isSearching,
+    isExporting,
+    aeroTheme,
+    setAeroTheme,
+    spectrumHexes,
+    importFromUrls,
+    importLikedSongsDump,
+    searchTracks,
+    addSearchHit,
+    removeSource,
+    clearAllTracks,
+    toggleTrackIncluded,
+    removeTrack,
+    updateConfig,
+    swapCollageCells,
+    shuffleCustomOrder,
+    exportCollage,
+  };
+}
