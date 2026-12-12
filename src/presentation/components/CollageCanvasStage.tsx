@@ -7,6 +7,7 @@ import {
   GripHorizontal,
   Loader2,
   Palette,
+  Trash2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -46,6 +47,7 @@ interface CollageCanvasStageProps {
   onSwapCells: (fromIndex: number, toIndex: number) => void;
   onImportExample: (url: string) => Promise<void>;
   onOpenPaletteDrawer: () => void;
+  onClearAll: () => void;
 
   // Desktop window props
   desktopMode: boolean;
@@ -71,6 +73,7 @@ export function CollageCanvasStage({
   onSwapCells,
   onImportExample,
   onOpenPaletteDrawer,
+  onClearAll,
   desktopMode,
   rect,
   zIndex,
@@ -117,16 +120,39 @@ export function CollageCanvasStage({
       bodyClassName="flex flex-col gap-2.5 overflow-hidden"
       headerActions={
         hasTracks ? (
+          <div className="hidden sm:flex items-center gap-1">
+            <Button
+              variant="aero"
+              size="sm"
+              className="h-5 px-2 text-[10.5px]"
+              onClick={onOpenPaletteDrawer}
+            >
+              <Palette className="h-3 w-3 text-[#8c4373]" />
+              Tracks
+            </Button>
+            <Button
+              variant="aero"
+              size="sm"
+              className="h-5 px-2 text-[10.5px] text-red-900"
+              onClick={onClearAll}
+              title="Force clear canvas and all loaded tracks"
+            >
+              <Trash2 className="h-3 w-3" />
+              Clear
+            </Button>
+          </div>
+        ) : (
           <Button
             variant="aero"
             size="sm"
             className="hidden sm:inline-flex h-5 px-2 text-[10.5px]"
-            onClick={onOpenPaletteDrawer}
+            onClick={onClearAll}
+            title="Force reset canvas"
           >
-            <Palette className="h-3 w-3 text-[#8c4373]" />
-            Tracks
+            <Trash2 className="h-3 w-3" />
+            Clear
           </Button>
-        ) : undefined
+        )
       }
     >
       {/* Classic Toolbar */}

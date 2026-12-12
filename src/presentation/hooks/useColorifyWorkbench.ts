@@ -41,6 +41,9 @@ export function useColorifyWorkbench() {
     tracksRef.current = tracks;
   }, [tracks]);
 
+  // Incremented on Force Clear so in-flight imports/analyses can never resurrect stale tiles
+  const sessionEpochRef = useRef(0);
+
   const [config, setConfig] = useState<CollageConfig>(DEFAULT_COLLAGE_CONFIG);
   const [customOrderIds, setCustomOrderIds] = useState<string[]>([]);
   const [deduplicate, setDeduplicate] = useState(true);
@@ -59,7 +62,7 @@ export function useColorifyWorkbench() {
   const [aeroTheme, setAeroTheme] = useState<AeroThemeId>('bubbles');
 
   const analyzePendingTracks = useCallback(
-    async (tracksToAnalyze: Track[]) => {
+    async (tracksToAnalyze: Track[], epoch: number) => {
       const pending = tracksToAnalyze.filter((t) => !t.colorProfile);
       if (pending.length === 0) return;
 
@@ -68,10 +71,13 @@ export function useColorifyWorkbench() {
         const analyzed = await services.analyzer.execute(
           pending,
           ({ completed, total }) => {
-            setAnalysisProgress({ completed, total });
+            if (sessionEpochRef.current === epoch) {
+              setAnalysisProgress({ completed, total });
+            }
           },
           6
         );
+        if (sessionEpochRef.current !== epoch) return;
         const byId = new Map(analyzed.map((t) => [t.id, t]));
         setTracks((prev) =>
           prev.map((t) => {
@@ -80,7 +86,9 @@ export function useColorifyWorkbench() {
           })
         );
       } finally {
-        setAnalysisProgress(null);
+        if (sessionEpochRef.current === epoch) {
+          setAnalysisProgress(null);
+        }
       }
     },
     [services]
@@ -98,6 +106,7 @@ export function useColorifyWorkbench() {
         return;
       }
 
+      const epoch = sessionEpochRef.current;
       setIsImporting(true);
       setImportError(null);
       setStatusMessage(null);
@@ -111,6 +120,7 @@ export function useColorifyWorkbench() {
 
         for (const line of lines) {
           const batch = await services.importer.importUrlOrInput(line);
+          if (sessionEpochRef.current !== epoch) return;
           const merged = services.importer.mergeIntoCollection(
             workingTracks,
             batch,
@@ -124,6 +134,8 @@ export function useColorifyWorkbench() {
           totalSkipped += merged.skippedDuplicateCount;
         }
 
+        if (sessionEpochRef.current !== epoch) return;
+        tracksRef.current = workingTracks;
         setSources((prev) => [...prev, ...addedSources]);
         setTracks(workingTracks);
         setStatusMessage(
@@ -133,13 +145,16 @@ export function useColorifyWorkbench() {
               : ''
           }.`
         );
-        await analyzePendingTracks(newlyAddedTracks);
+        await analyzePendingTracks(newlyAddedTracks, epoch);
       } catch (err) {
+        if (sessionEpochRef.current !== epoch) return;
         setImportError(
           err instanceof Error ? err.message : 'Failed to import YouTube Music link.'
         );
       } finally {
-        setIsImporting(false);
+        if (sessionEpochRef.current === epoch) {
+          setIsImporting(false);
+        }
       }
     },
     [deduplicate, services, analyzePendingTracks]
@@ -147,6 +162,7 @@ export function useColorifyWorkbench() {
 
   const importLikedSongsDump = useCallback(
     async (rawText: string, label?: string) => {
+      const epoch = sessionEpochRef.current;
       setIsImporting(true);
       setImportError(null);
       setStatusMessage(null);
@@ -156,6 +172,7 @@ export function useColorifyWorkbench() {
           rawText,
           label || 'Liked Songs'
         );
+        if (sessionEpochRef.current !== epoch) return;
         const current = tracksRef.current;
         const merged = services.importer.mergeIntoCollection(
           current,
@@ -163,18 +180,22 @@ export function useColorifyWorkbench() {
           deduplicate
         );
         const newlyAdded = merged.tracks.slice(current.length);
+        tracksRef.current = merged.tracks;
         setSources((prev) => [...prev, merged.source]);
         setTracks(merged.tracks);
         setStatusMessage(
-          `Resolved ${merged.addedCount} liked song${merged.addedCount === 1 ? '' : 's'}.`
+          `Imported ${merged.addedCount} liked song${merged.addedCount === 1 ? '' : 's'}.`
         );
-        await analyzePendingTracks(newlyAdded);
+        await analyzePendingTracks(newlyAdded, epoch);
       } catch (err) {
+        if (sessionEpochRef.current !== epoch) return;
         setImportError(
           err instanceof Error ? err.message : 'Failed to import Liked Songs.'
         );
       } finally {
-        setIsImporting(false);
+        if (sessionEpochRef.current === epoch) {
+          setIsImporting(false);
+        }
       }
     },
     [deduplicate, services, analyzePendingTracks]
@@ -203,6 +224,7 @@ export function useColorifyWorkbench() {
 
   const addSearchHit = useCallback(
     async (hit: SearchTrackHit): Promise<boolean> => {
+      const epoch = sessionEpochRef.current;
       const sourceId = `search_${hit.videoId}_${Date.now()}`;
       const track: Track = {
         id: `${sourceId}::${hit.videoId}`,
@@ -214,7 +236,7 @@ export function useColorifyWorkbench() {
         coverUrl: hit.coverUrl,
         highResCoverUrl: hit.highResCoverUrl,
         sourceId,
-        sourceTitle: 'Song Search',
+        sourceTitle: 'Picked Song',
         included: true,
       };
 
@@ -243,6 +265,7 @@ export function useColorifyWorkbench() {
       tracksRef.current = merged.tracks;
       setTracks(merged.tracks);
 
+      // Ensure a single expandable "Picked Songs" group source exists, or track each individually
       setSources((prev) => {
         const existingSearch = prev.find((s) => s.type === 'search');
         if (existingSearch) {
@@ -255,7 +278,7 @@ export function useColorifyWorkbench() {
         return [
           ...prev,
           {
-            id: sourceId,
+            id: 'picked_songs_group',
             type: 'search',
             title: 'Picked Songs',
             trackCount: 1,
@@ -264,7 +287,7 @@ export function useColorifyWorkbench() {
         ];
       });
       setStatusMessage(`Added "${hit.title}" by ${hit.artist}.`);
-      await analyzePendingTracks([track]);
+      await analyzePendingTracks([track], epoch);
       return true;
     },
     [deduplicate, services, analyzePendingTracks]
@@ -272,15 +295,24 @@ export function useColorifyWorkbench() {
 
   const removeSource = useCallback((sourceId: string) => {
     setSources((prev) => prev.filter((s) => s.id !== sourceId));
-    setTracks((prev) =>
-      prev.filter((t) => t.sourceId !== sourceId && !t.id.startsWith(sourceId))
-    );
+    setTracks((prev) => {
+      if (sourceId === 'picked_songs_group') {
+        return prev.filter((t) => !t.sourceId.startsWith('search_'));
+      }
+      return prev.filter((t) => t.sourceId !== sourceId && !t.id.startsWith(sourceId));
+    });
   }, []);
 
   const clearAllTracks = useCallback(() => {
+    sessionEpochRef.current += 1;
+    tracksRef.current = [];
     setSources([]);
     setTracks([]);
     setCustomOrderIds([]);
+    setSearchResults([]);
+    setIsImporting(false);
+    setIsSearching(false);
+    setAnalysisProgress(null);
     setImportError(null);
     setStatusMessage(null);
   }, []);
@@ -292,7 +324,25 @@ export function useColorifyWorkbench() {
   }, []);
 
   const removeTrack = useCallback((trackId: string) => {
-    setTracks((prev) => prev.filter((t) => t.id !== trackId));
+    setTracks((prev) => {
+      const target = prev.find((t) => t.id === trackId);
+      const next = prev.filter((t) => t.id !== trackId);
+      if (target && target.sourceId.startsWith('search_')) {
+        const remainingSearch = next.filter((t) =>
+          t.sourceId.startsWith('search_')
+        ).length;
+        setSources((sPrev) =>
+          remainingSearch === 0
+            ? sPrev.filter((s) => s.id !== 'picked_songs_group')
+            : sPrev.map((s) =>
+                s.id === 'picked_songs_group'
+                  ? { ...s, trackCount: remainingSearch }
+                  : s
+              )
+        );
+      }
+      return next;
+    });
     setCustomOrderIds((prev) => prev.filter((id) => id !== trackId));
   }, []);
 

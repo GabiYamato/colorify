@@ -3,6 +3,8 @@
 import * as React from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   FolderOpen,
   Heart,
@@ -14,7 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { SearchTrackHit } from '@/application/ports/IMusicSourceGateway';
-import type { MusicSource } from '@/domain/entities/Track';
+import type { MusicSource, Track } from '@/domain/entities/Track';
 import { EXAMPLE_PLAYLIST_URL } from '../hooks/useColorifyWorkbench';
 import {
   AeroProgressBar,
@@ -30,45 +32,73 @@ import {
   type DesktopWindowRect,
 } from '@/shared';
 
-// Auto-scrolls YouTube Music Liked Songs to load all virtualized items & grabs real HTTPS covers
+// Auto-scrolls YouTube Music Liked Songs, extracts real HTTPS covers, and downloads colorify-liked-songs.json
 const YTM_LIKED_EXTRACTOR_SCRIPT = `(async () => {
   const map = new Map();
+  const getVid = (r) => {
+    const links = [...r.querySelectorAll('a[href*="watch"]')];
+    for (const a of links) {
+      try {
+        const v = new URL(a.href, location.origin).searchParams.get('v');
+        if (v) return v;
+      } catch {}
+    }
+    return r.data?.playlistItemData?.videoId || r.__data?.data?.playlistItemData?.videoId || null;
+  };
+  const getCover = (r) => {
+    const poly = r.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || r.__data?.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails;
+    if (Array.isArray(poly) && poly.length) {
+      const u = poly[poly.length - 1]?.url || '';
+      if (u.startsWith('https://')) return u;
+    }
+    const imgs = [...r.querySelectorAll('img')];
+    for (const img of imgs) {
+      const s = img.getAttribute('src') || img.src || '';
+      if (s.startsWith('https://')) return s;
+    }
+    return '';
+  };
   const collect = () => {
     for (const r of document.querySelectorAll('ytmusic-responsive-list-item-renderer')) {
-      const links = [...r.querySelectorAll('a')];
-      const watch = links.find(a => a.href.includes('watch?v='));
-      const videoId = watch ? new URL(watch.href).searchParams.get('v') : (r.data?.playlistItemData?.videoId || null);
+      const videoId = getVid(r);
       if (!videoId) continue;
-      const title = watch?.textContent?.trim() || r.querySelector('.title')?.textContent?.trim() || '';
-      const artist = r.querySelector('.secondary-flex-columns yt-formatted-string')?.textContent?.trim() || '';
-      const polymerThumbs = r.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || r.__data?.data?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails;
-      const polyUrl = Array.isArray(polymerThumbs) && polymerThumbs.length ? polymerThumbs[polymerThumbs.length - 1].url : '';
-      const imgSrc = r.querySelector('img')?.src || '';
-      const coverUrl = (polyUrl && polyUrl.startsWith('https://')) ? polyUrl : (imgSrc.startsWith('https://') ? imgSrc : '');
+      const titleEl = r.querySelector('.title-column yt-formatted-string, yt-formatted-string.title, a[href*="watch"]');
+      const artistEl = r.querySelector('.secondary-flex-columns yt-formatted-string');
+      const title = titleEl?.textContent?.trim() || '';
+      const artist = artistEl?.textContent?.trim() || '';
+      const coverUrl = getCover(r);
       const prev = map.get(videoId);
       if (!prev || (!prev.coverUrl && coverUrl)) {
         map.set(videoId, { videoId, title, artist, coverUrl });
       }
     }
   };
+  const scrollers = [document.scrollingElement, document.documentElement, document.querySelector('ytmusic-app-layout'), document.querySelector('#contents')].filter(Boolean);
   let stale = 0, lastSize = 0;
-  for (let i = 0; i < 60 && stale < 5; i++) {
+  for (let i = 0; i < 65 && stale < 6; i++) {
     collect();
     if (map.size === lastSize) stale++; else { stale = 0; lastSize = map.size; }
-    window.scrollBy(0, window.innerHeight * 1.6);
-    const scroller = document.scrollingElement || document.documentElement;
-    scroller.scrollTop = scroller.scrollHeight;
-    await new Promise(res => setTimeout(res, 650));
+    for (const el of scrollers) { try { el.scrollTop = el.scrollHeight; } catch {} }
+    window.scrollTo(0, document.body.scrollHeight);
+    await new Promise(res => setTimeout(res, 700));
   }
   collect();
-  const out = JSON.stringify([...map.values()]);
-  if (typeof copy === 'function') copy(out);
-  else await navigator.clipboard.writeText(out);
-  console.log('Colorify: Copied ' + map.size + ' Liked Songs to clipboard! Paste into Colorify.');
+  const tracks = [...map.values()];
+  const json = JSON.stringify(tracks, null, 2);
+  window.__colorifyLiked = json;
+  try { if (typeof copy === 'function') copy(json); } catch {}
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = 'colorify-liked-songs.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  console.log('Colorify: Exported ' + tracks.length + ' Liked Songs -> colorify-liked-songs.json');
 })();`;
 
 interface SourceImporterPanelProps {
   sources: MusicSource[];
+  tracks: Track[];
   deduplicate: boolean;
   onChangeDeduplicate: (val: boolean) => void;
   isImporting: boolean;
@@ -82,6 +112,7 @@ interface SourceImporterPanelProps {
   onSearchSongs: (query: string) => Promise<void>;
   onAddSearchHit: (hit: SearchTrackHit) => Promise<boolean>;
   onRemoveSource: (sourceId: string) => void;
+  onRemoveTrack: (trackId: string) => void;
   onClearAll: () => void;
 
   // Desktop window props
@@ -100,6 +131,7 @@ interface SourceImporterPanelProps {
 
 export function SourceImporterPanel({
   sources,
+  tracks,
   deduplicate,
   onChangeDeduplicate,
   isImporting,
@@ -113,6 +145,7 @@ export function SourceImporterPanel({
   onSearchSongs,
   onAddSearchHit,
   onRemoveSource,
+  onRemoveTrack,
   onClearAll,
   desktopMode,
   rect,
@@ -130,7 +163,13 @@ export function SourceImporterPanel({
   const [searchQuery, setSearchQuery] = React.useState('');
   const [likedText, setLikedText] = React.useState('');
   const [copiedScript, setCopiedScript] = React.useState(false);
+  const [pickedExpanded, setPickedExpanded] = React.useState(true);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  const pickedTracks = React.useMemo(
+    () => tracks.filter((t) => t.sourceId.startsWith('search_')),
+    [tracks]
+  );
 
   const handleImportClick = async () => {
     const raw = urlText.trim();
@@ -321,9 +360,10 @@ export function SourceImporterPanel({
         <TabsContent value="liked" className="space-y-2">
           <div className="border border-[#b59eb0] bg-[#fcf7fa] p-1.5 text-[10.5px] leading-snug text-slate-700 space-y-1">
             <div>
-              Open <code>music.youtube.com/playlist?list=LM</code>, run the
-              auto-scrolling script below in Console (grabs all songs &amp;
-              covers), then paste here:
+              Open <code>music.youtube.com/playlist?list=LM</code>, paste the
+              script in Console (type <code>allow pasting</code> if asked). It
+              scrolls all songs and downloads <code>colorify-liked-songs.json</code>
+              — then upload it via <strong>CSV / JSON</strong> below.
             </div>
             <button
               type="button"
@@ -343,7 +383,7 @@ export function SourceImporterPanel({
             value={likedText}
             onChange={(e) => setLikedText(e.target.value)}
             rows={2}
-            placeholder={'Paste JSON from script, Takeout CSV, song URLs, or "Title - Artist"'}
+            placeholder={'Paste valid JSON, Takeout CSV, YouTube URLs, or "Title - Artist"'}
             className="aero-input w-full resize-none p-1.5 text-xs leading-snug"
           />
 
@@ -413,7 +453,7 @@ export function SourceImporterPanel({
         </div>
       )}
 
-      {sources.length > 0 && (
+      {(sources.length > 0 || tracks.length > 0 || isImporting || analysisProgress) && (
         <div className="mt-2.5 space-y-1 border-t border-[#d6c5d3] pt-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-800">
@@ -422,35 +462,100 @@ export function SourceImporterPanel({
             <button
               type="button"
               onClick={onClearAll}
-              className="text-[10.5px] text-slate-700 underline hover:text-red-700 cursor-pointer"
+              className="text-[10.5px] font-medium text-red-800 underline hover:text-red-600 cursor-pointer"
             >
-              Clear all
+              Force Clear All
             </button>
           </div>
-          <div className="max-h-24 space-y-1 overflow-y-auto">
-            {sources.map((src) => (
-              <div
-                key={src.id}
-                className="flex items-center justify-between gap-2 border border-[#cbb7c7] bg-white px-2 py-1 text-[11px]"
-              >
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-slate-900">
-                    {src.title}
-                  </div>
-                  <div className="text-[10px] text-slate-600">
-                    {src.trackCount} track{src.trackCount === 1 ? '' : 's'}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onRemoveSource(src.id)}
-                  title="Remove source"
-                  className="p-0.5 text-slate-500 hover:bg-rose-100 hover:text-red-700 cursor-pointer"
+
+          <div className="max-h-36 space-y-1 overflow-y-auto">
+            {sources.map((src) => {
+              const isPickedGroup = src.id === 'picked_songs_group';
+              return (
+                <div
+                  key={src.id}
+                  className="border border-[#cbb7c7] bg-white text-[11px]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
+                  <div className="flex items-center justify-between gap-2 px-2 py-1">
+                    {isPickedGroup ? (
+                      <button
+                        type="button"
+                        onClick={() => setPickedExpanded((e) => !e)}
+                        className="flex min-w-0 flex-1 items-center gap-1 text-left cursor-pointer"
+                      >
+                        {pickedExpanded ? (
+                          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+                        ) : (
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-slate-900">
+                            {src.title}
+                          </div>
+                          <div className="text-[10px] text-slate-600">
+                            {pickedTracks.length} track
+                            {pickedTracks.length === 1 ? '' : 's'}
+                          </div>
+                        </div>
+                      </button>
+                    ) : (
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold text-slate-900">
+                          {src.title}
+                        </div>
+                        <div className="text-[10px] text-slate-600">
+                          {src.trackCount} track{src.trackCount === 1 ? '' : 's'}
+                        </div>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => onRemoveSource(src.id)}
+                      title="Remove source"
+                      className="p-0.5 text-slate-500 hover:bg-rose-100 hover:text-red-700 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Expanded individual searched / picked songs */}
+                  {isPickedGroup && pickedExpanded && pickedTracks.length > 0 && (
+                    <div className="divide-y divide-[#eee3ec] border-t border-[#e0d2de] bg-[#fcf8fb]">
+                      {pickedTracks.map((pt) => (
+                        <div
+                          key={pt.id}
+                          className="flex items-center gap-1.5 px-2 py-1"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={pt.coverUrl}
+                            alt=""
+                            className="h-6 w-6 shrink-0 border border-slate-300 object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[10.5px] font-medium text-slate-900">
+                              {pt.title}
+                            </div>
+                            <div className="truncate text-[9.5px] text-slate-600">
+                              {pt.artist}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onRemoveTrack(pt.id)}
+                            title="Remove song"
+                            className="p-0.5 text-slate-400 hover:text-red-700 cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

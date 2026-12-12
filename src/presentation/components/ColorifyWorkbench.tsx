@@ -359,6 +359,7 @@ export function ColorifyWorkbench() {
           {windows.sources.isOpen && (
             <SourceImporterPanel
               sources={wb.sources}
+              tracks={wb.tracks}
               deduplicate={wb.deduplicate}
               onChangeDeduplicate={wb.setDeduplicate}
               isImporting={wb.isImporting}
@@ -381,6 +382,7 @@ export function ColorifyWorkbench() {
                 return wb.addSearchHit(hit);
               }}
               onRemoveSource={wb.removeSource}
+              onRemoveTrack={wb.removeTrack}
               onClearAll={wb.clearAllTracks}
               desktopMode={desktopMode}
               rect={windows.sources.rect}
@@ -429,6 +431,7 @@ export function ColorifyWorkbench() {
               onSwapCells={wb.swapCollageCells}
               onImportExample={wb.importFromUrls}
               onOpenPaletteDrawer={() => focusWindow('tracks')}
+              onClearAll={wb.clearAllTracks}
               desktopMode={desktopMode}
               rect={windows.studio.rect}
               zIndex={windows.studio.zIndex}
