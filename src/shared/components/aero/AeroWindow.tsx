@@ -159,10 +159,10 @@ export function AeroWindow({
 
   return (
     <section
-      onPointerDown={() => onFocus?.()}
+      onPointerDownCapture={() => onFocus?.()}
       style={style}
       className={cn(
-        'aero-window flex flex-col p-[5px] transition-shadow duration-150',
+        'aero-window flex flex-col p-[6px] transition-shadow duration-150',
         !isActive && desktopMode && 'aero-window-inactive',
         className
       )}
@@ -172,7 +172,7 @@ export function AeroWindow({
         onPointerDown={(e) => startDrag(e, 'move')}
         onDoubleClick={() => onToggleMaximize?.()}
         className={cn(
-          'aero-titlebar-sheen flex items-center justify-between gap-2 px-1.5 py-1 select-none',
+          'aero-titlebar-sheen touch-none flex items-center justify-between gap-2 px-1.5 py-1 select-none',
           desktopMode && !isMaximized ? 'cursor-move' : 'cursor-default'
         )}
       >
@@ -247,18 +247,18 @@ export function AeroWindow({
         <>
           <div
             onPointerDown={(e) => startDrag(e, 'resize-r')}
-            className="absolute inset-y-2 right-0 w-1.5 cursor-ew-resize"
+            className="touch-none absolute inset-y-2 right-0 w-1.5 cursor-ew-resize"
             title="Resize width"
           />
           <div
             onPointerDown={(e) => startDrag(e, 'resize-b')}
-            className="absolute inset-x-2 bottom-0 h-1.5 cursor-ns-resize"
+            className="touch-none absolute inset-x-2 bottom-0 h-1.5 cursor-ns-resize"
             title="Resize height"
           />
           <div
             onPointerDown={(e) => startDrag(e, 'resize-br')}
             title="Drag to resize window"
-            className="absolute right-0.5 bottom-0.5 flex h-3.5 w-3.5 cursor-nwse-resize items-end justify-end p-0.5 opacity-70 hover:opacity-100"
+            className="touch-none absolute right-0.5 bottom-0.5 flex h-4 w-4 cursor-nwse-resize items-end justify-end p-0.5 opacity-75 hover:opacity-100"
           >
             <svg width="9" height="9" viewBox="0 0 9 9" className="text-slate-700">
               <path
