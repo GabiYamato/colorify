@@ -1,5 +1,6 @@
 import type { ExportOptions, ICollageExporter } from '@/application/ports/ICollageExporter';
 import type { CollageConfig, CollageGrid } from '@/domain/entities/Collage';
+import { hexToRgb, relativeLuminance } from '@/domain/services/colorMath';
 import { resizeYtmThumbnail } from '../youtube-music/ytmUrlParser';
 import { loadSafeCorsImage } from '../color/CanvasColorExtractor';
 
@@ -147,7 +148,11 @@ export class CanvasCollageExporter implements ICollageExporter {
     }
 
     if (hasFooter) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      const isLightBackdrop =
+        relativeLuminance(hexToRgb(config.backgroundHex || '#0b1829')) > 0.38;
+      ctx.fillStyle = isLightBackdrop
+        ? 'rgba(17, 24, 39, 0.92)'
+        : 'rgba(255, 255, 255, 0.92)';
       ctx.font = `600 ${Math.max(14, Math.round(tile * 0.1))}px "Segoe UI", system-ui, sans-serif`;
       ctx.fillText(
         trimmedFrameText,

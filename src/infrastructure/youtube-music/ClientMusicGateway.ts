@@ -163,13 +163,29 @@ export class ClientMusicGateway implements IMusicSourceGateway {
             if (res.ok) {
               const data = (await res.json()) as { track: ApiTrackDto };
               resolved.push(data.track);
+            } else {
+              resolved.push({
+                videoId: entry.value,
+                title: entry.fallbackTitle || entry.value,
+                artist: entry.fallbackArtist || 'YouTube Music Artist',
+                coverUrl: `https://i.ytimg.com/vi/${entry.value}/hqdefault.jpg`,
+                highResCoverUrl: `https://i.ytimg.com/vi/${entry.value}/hqdefault.jpg`,
+              });
             }
           } else {
             const hits = await this.searchSongs(entry.value, 1);
             if (hits[0]) resolved.push(hits[0]);
           }
         } catch {
-          // Skip individual unresolvable entries
+          if (entry.kind === 'videoId') {
+            resolved.push({
+              videoId: entry.value,
+              title: entry.fallbackTitle || entry.value,
+              artist: entry.fallbackArtist || 'YouTube Music Artist',
+              coverUrl: `https://i.ytimg.com/vi/${entry.value}/hqdefault.jpg`,
+              highResCoverUrl: `https://i.ytimg.com/vi/${entry.value}/hqdefault.jpg`,
+            });
+          }
         }
       }
     };

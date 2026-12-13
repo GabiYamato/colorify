@@ -81,6 +81,7 @@ function computeTiledWindows(
 
 export function ColorifyWorkbench() {
   const wb = useColorifyWorkbench();
+  const [noticeAccepted, setNoticeAccepted] = React.useState(false);
   const [loggedIn, setLoggedIn] = React.useState(false);
   const [sharpCorners, setSharpCorners] = React.useState(true);
   const [desktopMode, setDesktopMode] = React.useState(true);
@@ -281,6 +282,40 @@ export function ColorifyWorkbench() {
         data-ui-corners={sharpCorners ? 'sharp' : 'rounded'}
         className="relative min-h-screen w-full"
       >
+        {!noticeAccepted && (
+          <div className="fixed inset-0 z-[600] flex items-center justify-center bg-slate-950/55 backdrop-blur-[3px] p-4 select-none">
+            <div className="aero-window w-full max-w-sm p-[6px]">
+              <div className="aero-titlebar-sheen flex items-center justify-between px-2 py-1">
+                <span className="aero-title-halo text-[12px] font-semibold text-[#0b1f3d]">
+                  Notice
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setNoticeAccepted(true)}
+                  className="flex h-[18px] w-[32px] items-center justify-center border border-slate-900/50 bg-gradient-to-b from-[#f7948e] via-[#db433b] to-[#b8201a] text-white text-xs cursor-pointer"
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="aero-panel-inner space-y-4 p-4 text-center">
+                <p className="text-sm font-bold tracking-wide text-slate-900">
+                  ONLY Youtube MUSIC is supported
+                </p>
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setNoticeAccepted(true)}
+                    className="aero-btn-primary px-6 py-1 text-xs font-semibold cursor-pointer"
+                  >
+                    OK
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {!loggedIn && (
           <AeroLoginScreen
             theme={wb.aeroTheme}

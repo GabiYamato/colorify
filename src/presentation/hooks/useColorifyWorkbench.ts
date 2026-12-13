@@ -61,6 +61,15 @@ export function useColorifyWorkbench() {
   const [isExporting, setIsExporting] = useState(false);
   const [aeroTheme, setAeroTheme] = useState<AeroThemeId>('bubbles');
 
+  // Auto-dismiss status messages ("Imported X songs") after 5 seconds
+  useEffect(() => {
+    if (!statusMessage) return;
+    const timer = setTimeout(() => {
+      setStatusMessage(null);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [statusMessage]);
+
   const analyzePendingTracks = useCallback(
     async (tracksToAnalyze: Track[], epoch: number) => {
       const pending = tracksToAnalyze.filter((t) => !t.colorProfile);
@@ -184,7 +193,11 @@ export function useColorifyWorkbench() {
         setSources((prev) => [...prev, merged.source]);
         setTracks(merged.tracks);
         setStatusMessage(
-          `Imported ${merged.addedCount} liked song${merged.addedCount === 1 ? '' : 's'}.`
+          `Imported ${merged.addedCount} liked song${merged.addedCount === 1 ? '' : 's'}${
+            merged.skippedDuplicateCount > 0
+              ? ` (${merged.skippedDuplicateCount} duplicate${merged.skippedDuplicateCount === 1 ? '' : 's'} skipped)`
+              : ''
+          }.`
         );
         await analyzePendingTracks(newlyAdded, epoch);
       } catch (err) {

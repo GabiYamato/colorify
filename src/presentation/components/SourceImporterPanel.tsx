@@ -75,12 +75,13 @@ const YTM_LIKED_EXTRACTOR_SCRIPT = `(async () => {
   };
   const scrollers = [document.scrollingElement, document.documentElement, document.querySelector('ytmusic-app-layout'), document.querySelector('#contents')].filter(Boolean);
   let stale = 0, lastSize = 0;
-  for (let i = 0; i < 65 && stale < 6; i++) {
+  for (let i = 0; i < 200 && stale < 8; i++) {
     collect();
     if (map.size === lastSize) stale++; else { stale = 0; lastSize = map.size; }
+    const hasMore = Boolean(document.querySelector('ytmusic-continuation-item-renderer, tp-yt-paper-spinner[active]'));
     for (const el of scrollers) { try { el.scrollTop = el.scrollHeight; } catch {} }
     window.scrollTo(0, document.body.scrollHeight);
-    await new Promise(res => setTimeout(res, 700));
+    await new Promise(res => setTimeout(res, hasMore ? 900 : 600));
   }
   collect();
   const tracks = [...map.values()];

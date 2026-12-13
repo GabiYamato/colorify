@@ -14,6 +14,7 @@ import {
 import type { ExportOptions } from '@/application/ports/ICollageExporter';
 import type { CollageConfig, CollageGrid } from '@/domain/entities/Collage';
 import type { Track } from '@/domain/entities/Track';
+import { hexToRgb, relativeLuminance } from '@/domain/services/colorMath';
 import { EXAMPLE_PLAYLIST_URL } from '../hooks/useColorifyWorkbench';
 import {
   AeroColorChip,
@@ -95,6 +96,8 @@ export function CollageCanvasStage({
 
   const hasTracks = grid.usedTracksCount > 0;
   const aspectRatio = `${grid.cols} / ${grid.rows}`;
+  const isLightBackdrop =
+    relativeLuminance(hexToRgb(config.backgroundHex || '#0b1829')) > 0.38;
 
   return (
     <AeroWindow
@@ -390,7 +393,11 @@ export function CollageCanvasStage({
                       onUpdateConfig({ frameText: e.target.value })
                     }
                     placeholder="Click to edit frame text..."
-                    className="w-full bg-transparent px-0.5 text-[11px] font-semibold tracking-wide text-white/90 placeholder:text-white/40 focus:outline-none focus:bg-white/10"
+                    className={`w-full bg-transparent px-0.5 text-[11px] font-semibold tracking-wide focus:outline-none ${
+                      isLightBackdrop
+                        ? 'text-slate-900 placeholder:text-slate-900/40 focus:bg-black/5'
+                        : 'text-white/95 placeholder:text-white/40 focus:bg-white/10'
+                    }`}
                   />
                 </div>
               )}

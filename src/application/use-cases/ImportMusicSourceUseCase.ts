@@ -59,7 +59,10 @@ export class ImportMusicSourceUseCase {
       tracks: merged,
       addedCount,
       skippedDuplicateCount,
-      source: incoming.source,
+      source: {
+        ...incoming.source,
+        trackCount: addedCount,
+      },
     };
   }
 }

@@ -3,6 +3,8 @@ import { extractVideoId, resizeYtmThumbnail } from './ytmUrlParser';
 export interface ParsedLikedSongEntry {
   kind: 'resolved' | 'videoId' | 'query';
   value: string;
+  fallbackTitle?: string;
+  fallbackArtist?: string;
   resolvedTrack?: {
     videoId: string;
     title: string;
@@ -122,7 +124,12 @@ export function parseLikedSongsText(
       } else if (vid) {
         if (seen.has(vid)) continue;
         seen.add(vid);
-        out.push({ kind: 'videoId', value: vid });
+        out.push({
+          kind: 'videoId',
+          value: vid,
+          fallbackTitle: title || undefined,
+          fallbackArtist: artist || undefined,
+        });
       } else if (title && !looksLikeCodeOrGarbage(title)) {
         const q = [title, artist].filter(Boolean).join(' - ');
         if (!seen.has(q.toLowerCase())) {
