@@ -36,7 +36,8 @@ export function AeroAdWindow({
   onMinimize,
   onToggleMaximize,
 }: AeroAdWindowProps) {
-  const clientId = process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || '';
+  const clientId =
+    process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID || 'ca-pub-3686697371387731';
   const slotId = process.env.NEXT_PUBLIC_ADSENSE_SLOT_ID || '';
   const isConfigured = Boolean(clientId && slotId);
   const pushedRef = React.useRef(false);
