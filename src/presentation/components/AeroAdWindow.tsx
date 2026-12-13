@@ -87,8 +87,7 @@ export function AeroAdWindow({
             pls don close, this pays me
           </span>
           <span className="text-[10px] leading-snug text-slate-600">
-            AdSense ready. Set <code>NEXT_PUBLIC_ADSENSE_CLIENT_ID</code> &amp;{' '}
-            <code>NEXT_PUBLIC_ADSENSE_SLOT_ID</code> in Vercel.
+            adsense not setup
           </span>
         </div>
       )}
