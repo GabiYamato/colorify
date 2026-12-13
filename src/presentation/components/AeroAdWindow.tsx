@@ -57,8 +57,8 @@ export function AeroAdWindow({
       iconSrc="/icons/theme.svg"
       desktopMode={desktopMode}
       rect={rect}
-      minWidth={200}
-      minHeight={130}
+      minWidth={150}
+      minHeight={180}
       zIndex={zIndex}
       isActive={isActive}
       isMinimized={isMinimized}

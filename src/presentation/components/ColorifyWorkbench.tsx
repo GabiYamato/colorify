@@ -36,11 +36,13 @@ function computeTiledWindows(
   const safeH = Math.max(660, vh);
   const usableH = safeH - 52;
   const gap = 10;
-  const leftW = Math.min(350, Math.max(300, Math.round(safeW * 0.27)));
+  const leftW = Math.min(340, Math.max(280, Math.round(safeW * 0.23)));
+  const rightAdW = Math.min(220, Math.max(170, Math.round(safeW * 0.15)));
   const sourcesH = Math.round((usableH - gap * 3) * 0.45);
   const controlsH = usableH - gap * 3 - sourcesH;
   const studioX = gap * 2 + leftW;
-  const studioW = safeW - studioX - gap;
+  const studioW = safeW - leftW - rightAdW - gap * 4;
+  const adX = studioX + studioW + gap;
   const opened = openPreset === 'playlist-maker';
 
   return {
@@ -79,10 +81,10 @@ function computeTiledWindows(
     },
     ad: {
       rect: {
-        x: Math.max(gap, safeW - 268),
-        y: Math.max(gap, usableH - 182),
-        width: 256,
-        height: 170,
+        x: adX,
+        y: gap,
+        width: rightAdW,
+        height: usableH - gap * 2,
       },
       zIndex: 15,
       isOpen: true,
