@@ -11,12 +11,13 @@ import {
   type TaskbarWindowItem,
 } from '@/shared';
 import { useColorifyWorkbench } from '../hooks/useColorifyWorkbench';
+import { AeroAdWindow } from './AeroAdWindow';
 import { CollageCanvasStage } from './CollageCanvasStage';
 import { SortControlsPanel } from './SortControlsPanel';
 import { SourceImporterPanel } from './SourceImporterPanel';
 import { TrackPaletteDrawer } from './TrackPaletteDrawer';
 
-type WindowId = 'sources' | 'controls' | 'studio' | 'tracks';
+type WindowId = 'sources' | 'controls' | 'studio' | 'tracks' | 'ad';
 
 interface WindowState {
   rect: DesktopWindowRect;
@@ -73,6 +74,18 @@ function computeTiledWindows(
       },
       zIndex: 14,
       isOpen: false,
+      isMinimized: false,
+      isMaximized: false,
+    },
+    ad: {
+      rect: {
+        x: Math.max(gap, safeW - 268),
+        y: Math.max(gap, usableH - 182),
+        width: 256,
+        height: 170,
+      },
+      zIndex: 15,
+      isOpen: true,
       isMinimized: false,
       isMaximized: false,
     },
@@ -152,6 +165,7 @@ export function ColorifyWorkbench() {
       controls: { ...tiled.controls, zIndex: baseZ - 1 },
       studio: { ...tiled.studio, zIndex: baseZ },
       tracks: prev.tracks,
+      ad: prev.ad,
     }));
     setActiveId('studio');
   }, []);
@@ -238,6 +252,11 @@ export function ColorifyWorkbench() {
         isOpen: prev.tracks.isOpen,
         isMinimized: prev.tracks.isMinimized,
       },
+      ad: {
+        ...fresh.ad,
+        isOpen: prev.ad.isOpen,
+        isMinimized: prev.ad.isMinimized,
+      },
     }));
   }, []);
 
@@ -273,6 +292,14 @@ export function ColorifyWorkbench() {
       isOpen: windows.tracks.isOpen,
       isMinimized: windows.tracks.isMinimized,
       isActive: activeId === 'tracks',
+    },
+    {
+      id: 'ad',
+      title: 'pls don close',
+      iconSrc: '/icons/theme.svg',
+      isOpen: windows.ad.isOpen,
+      isMinimized: windows.ad.isMinimized,
+      isActive: activeId === 'ad',
     },
   ];
 
@@ -497,6 +524,22 @@ export function ColorifyWorkbench() {
               onSetRect={(r) => setWindowRect('tracks', r)}
               onMinimize={() => minimizeWindow('tracks')}
               onToggleMaximize={() => toggleMaximizeWindow('tracks')}
+            />
+          )}
+
+          {windows.ad.isOpen && (
+            <AeroAdWindow
+              desktopMode={desktopMode}
+              rect={windows.ad.rect}
+              zIndex={windows.ad.zIndex}
+              isActive={activeId === 'ad'}
+              isMinimized={windows.ad.isMinimized}
+              isMaximized={windows.ad.isMaximized}
+              onFocus={() => focusWindow('ad')}
+              onMove={(x, y) => moveWindow('ad', x, y)}
+              onSetRect={(r) => setWindowRect('ad', r)}
+              onMinimize={() => minimizeWindow('ad')}
+              onToggleMaximize={() => toggleMaximizeWindow('ad')}
             />
           )}
         </main>
